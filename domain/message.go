@@ -132,6 +132,7 @@ type PendingSend struct {
 
 type DecryptedMessage struct {
 	ID        int       `json:"id"`
+	ChatID    int       `json:"chat_id"`
 	Content   string    `json:"content"`
 	AuthorID  string    `json:"author_id"`
 	Timestamp int64     `json:"timestamp"`

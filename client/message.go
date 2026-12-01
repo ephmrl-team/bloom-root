@@ -404,6 +404,7 @@ func (c *BloomClient) sendMessageOnce(ctx context.Context, chatID int, replyToID
 	if message.ReplyToMessage != nil {
 		replyTo = &domain.DecryptedMessage{
 			ID:        message.ReplyToMessage.ID,
+			ChatID:    chatID,
 			Content:   string(message.ReplyToMessage.Content),
 			AuthorID:  message.ReplyToMessage.AuthorID,
 			Timestamp: message.ReplyToMessage.Timestamp,
@@ -416,6 +417,7 @@ func (c *BloomClient) sendMessageOnce(ctx context.Context, chatID int, replyToID
 	return &domain.DecryptedMessageWithReply{
 		DecryptedMessage: domain.DecryptedMessage{
 			ID:        message.ID,
+			ChatID:    chatID,
 			Content:   content,
 			AuthorID:  userIdentity.ID,
 			Timestamp: message.Timestamp,
