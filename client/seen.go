@@ -3,10 +3,15 @@ package client
 import (
 	"encoding/json"
 
+	"github.com/ephmrl-team/bloom-root/domain"
 	"github.com/ephmrl-team/bloom-root/logger"
 )
 
-func (c *BloomClient) filterMessagesToMarkSeen(chatID int, messageIDs []int, userID string) []int {
+func (c *BloomClient) filterMessagesToMarkSeen(chat *domain.ChatWithKeys, chatID int, messageIDs []int, userID string) []int {
+	if chat == nil {
+		return nil
+	}
+
 	var filtered []int
 
 	for _, messageID := range messageIDs {
@@ -19,7 +24,7 @@ func (c *BloomClient) filterMessagesToMarkSeen(chatID int, messageIDs []int, use
 			continue
 		}
 
-		if message.ChatID != chatID || message.AuthorID == userID || message.Seen != nil {
+		if message.ChatID != chatID || message.AuthorID == userID || message.ID <= chat.LastReadMessageID {
 			continue
 		}
 
@@ -38,7 +43,13 @@ func (c *BloomClient) MarkMessagesSeen(token *CancelToken, chatID int, messageID
 		return nil, err
 	}
 
-	filtered := c.filterMessagesToMarkSeen(chatID, messageIDs, creds.UserID)
+	chat, err := c.database.GetChat(chatID, creds.UserID)
+	if err != nil {
+		logger.Error("seen", "chat load failed", "chat_id", chatID, "error", err)
+		return nil, err
+	}
+
+	filtered := c.filterMessagesToMarkSeen(chat, chatID, messageIDs, creds.UserID)
 	logger.Info("seen", "messages filtered", "chat_id", chatID, "requested", len(messageIDs), "filtered", len(filtered))
 
 	if len(filtered) == 0 {
@@ -52,8 +63,20 @@ func (c *BloomClient) MarkMessagesSeen(token *CancelToken, chatID int, messageID
 		return nil, err
 	}
 
-	if err := c.database.UpdateMessagesSeen(seen.ChatID, seen.Messages, seen.SeenAt); err != nil {
-		logger.Warn("seen", "local seen update failed", "chat_id", seen.ChatID, "count", len(seen.Messages), "error", err)
+	unreadCount := 0
+	if chat != nil {
+		unreadCount = chat.UnreadCount - len(seen.Messages)
+	}
+
+	localUnread, err := c.database.CountUnreadMessages(seen.ChatID, creds.UserID, seen.LastReadMessageID)
+	if err != nil {
+		logger.Warn("seen", "local unread recount failed", "chat_id", seen.ChatID, "error", err)
+	} else if localUnread > unreadCount {
+		unreadCount = localUnread
+	}
+
+	if err := c.database.AdvanceChatReadState(seen.ChatID, seen.LastReadMessageID, seen.SeenAt, unreadCount); err != nil {
+		logger.Warn("seen", "local read state update failed", "chat_id", seen.ChatID, "last_read_message_id", seen.LastReadMessageID, "error", err)
 	}
 
 	c.notifyChatsUpdated()
@@ -64,7 +87,7 @@ func (c *BloomClient) MarkMessagesSeen(token *CancelToken, chatID int, messageID
 		return nil, err
 	}
 
-	logger.Success("seen", "messages marked seen", "chat_id", seen.ChatID, "count", len(seen.Messages))
+	logger.Success("seen", "messages marked seen", "chat_id", seen.ChatID, "count", len(seen.Messages), "last_read_message_id", seen.LastReadMessageID)
 
 	return seenJSON, nil
 }

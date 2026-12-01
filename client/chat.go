@@ -19,10 +19,12 @@ type CreateChatRequest struct {
 
 type ChatResponse struct {
 	domain.RawChat
-	Me              []byte                            `json:"me"`
-	Recipient       []byte                            `json:"recipient"`
-	LastMessage     *domain.DecryptedMessageWithReply `json:"last_message,omitempty"`
-	LastReadMessage *domain.DecryptedMessageWithReply `json:"last_read_message,omitempty"`
+	Me                []byte                            `json:"me"`
+	Recipient         []byte                            `json:"recipient"`
+	LastMessage       *domain.DecryptedMessageWithReply `json:"last_message,omitempty"`
+	LastReadMessage   *domain.DecryptedMessageWithReply `json:"last_read_message,omitempty"`
+	LastReadMessageID int                               `json:"last_read_message_id,omitempty"`
+	UnreadCount       int                               `json:"unread_count"`
 }
 
 func (c *BloomClient) CreateChat(token *CancelToken, receiverUser *CreateChatRequest) ([]byte, error) {
@@ -461,6 +463,24 @@ func (c *BloomClient) getChatsContext(ctx context.Context) (*[]ChatResponse, err
 			}
 		}
 
+		newChatObject.UnreadCount = chat.UnreadCount
+		if chat.EncryptedLastReadMessage != nil {
+			newChatObject.LastReadMessageID = chat.EncryptedLastReadMessage.ID
+		}
+
+		if newChatObject.LastReadMessage != nil && newChatObject.LastReadMessage.AuthorID == creds.UserID {
+			if lc, exists := localChatsMap[chat.ID]; exists && lc.LastReadMessage != nil {
+				mapped := mappers.MapDomainMessageToDecrypted(lc.LastReadMessage)
+				newChatObject.LastReadMessage = &mapped
+			} else {
+				newChatObject.LastReadMessage = nil
+			}
+		}
+
+		if newChatObject.LastReadMessageID == 0 {
+			newChatObject.LastReadMessage = nil
+		}
+
 		result = append(result, newChatObject)
 		resultMap[chat.ID] = len(result) - 1
 	}
@@ -595,6 +615,21 @@ func (c *BloomClient) getChatsContext(ctx context.Context) (*[]ChatResponse, err
 		}
 	}
 
+	for i := range result {
+		var lastReadAt *time.Time
+		if lc, exists := localChatsMap[result[i].ID]; exists {
+			lastReadAt = lc.LastReadAt
+		}
+
+		if result[i].LastReadMessageID == 0 {
+			lastReadAt = nil
+		}
+
+		if err := c.database.SaveChatReadState(result[i].ID, result[i].LastReadMessageID, lastReadAt, result[i].UnreadCount); err != nil {
+			logger.Warn("chat", "read state save failed", "chat_id", result[i].ID, "error", err)
+		}
+	}
+
 	logger.Success("chat", "chats loaded", "count", len(result))
 
 	return &result, nil
@@ -667,6 +702,12 @@ func (c *BloomClient) getChatContext(ctx context.Context, chatID int, userID str
 	if err := c.database.SaveChat(*remoteChat, chatKey, syncKey); err != nil {
 		logger.Error("chat", "chat save failed", "chat_id", chatID, "error", err)
 		return nil, err
+	}
+
+	if remoteChat.ReadState != nil {
+		if err := c.database.SaveChatReadState(remoteChat.ID, remoteChat.ReadState.LastReadMessageID, remoteChat.ReadState.LastReadAt, 0); err != nil {
+			logger.Warn("chat", "read state save failed", "chat_id", chatID, "error", err)
+		}
 	}
 
 	if remoteChat.Members != nil {
@@ -749,11 +790,13 @@ func (c *BloomClient) getLocalChats() ([]ChatResponse, error) {
 		}
 
 		newChatObject := ChatResponse{
-			RawChat:         chat.RawChat,
-			Me:              creds.UserJSON,
-			Recipient:       recipientJSON,
-			LastMessage:     lastMessage,
-			LastReadMessage: lastReadMessage,
+			RawChat:           chat.RawChat,
+			Me:                creds.UserJSON,
+			Recipient:         recipientJSON,
+			LastMessage:       lastMessage,
+			LastReadMessage:   lastReadMessage,
+			LastReadMessageID: chat.LastReadMessageID,
+			UnreadCount:       chat.UnreadCount,
 		}
 
 		result = append(result, newChatObject)

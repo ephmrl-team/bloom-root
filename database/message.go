@@ -40,16 +40,14 @@ func saveMessageTx(tx *sql.Tx, message *domain.Message) error {
 				chat_id,
 				author_id,
 				created_at,
-				seen,
 				reply_to,
 				nonce,
 				content
 			)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+			VALUES (?, ?, ?, ?, ?, ?, ?)
 			ON CONFLICT(id) DO UPDATE SET
 				chat_id = excluded.chat_id,
 				author_id = excluded.author_id,
-				seen = excluded.seen,
 				reply_to = excluded.reply_to,
 				nonce = excluded.nonce,
 				content = excluded.content;
@@ -58,7 +56,6 @@ func saveMessageTx(tx *sql.Tx, message *domain.Message) error {
 			message.ReplyToMessage.ChatID,
 			message.ReplyToMessage.AuthorID,
 			replyCreatedAt,
-			message.ReplyToMessage.Seen,
 			message.ReplyToMessage.ReplyTo,
 			message.ReplyToMessage.Nonce,
 			message.ReplyToMessage.Content,
@@ -76,16 +73,14 @@ func saveMessageTx(tx *sql.Tx, message *domain.Message) error {
 			chat_id,
 			author_id,
 			created_at,
-			seen,
 			reply_to,
 			nonce,
 			content
 		)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+		VALUES (?, ?, ?, ?, ?, ?, ?)
 		ON CONFLICT(id) DO UPDATE SET
 			chat_id = excluded.chat_id,
 			author_id = excluded.author_id,
-			seen = excluded.seen,
 			reply_to = excluded.reply_to,
 			nonce = excluded.nonce,
 			content = excluded.content;
@@ -94,7 +89,6 @@ func saveMessageTx(tx *sql.Tx, message *domain.Message) error {
 		message.ChatID,
 		message.AuthorID,
 		createdAt,
-		message.Seen,
 		message.ReplyTo,
 		message.Nonce,
 		message.Content,
@@ -154,36 +148,22 @@ func (d *Database) SaveMessages(messages []domain.Message) error {
 	return errors.Join(errs...)
 }
 
-func (d *Database) UpdateMessagesSeen(chatID int, messageIDs []int, seenAt time.Time) error {
-	if len(messageIDs) == 0 {
-		return nil
-	}
+func (d *Database) CountUnreadMessages(chatID int, userID string, lastReadMessageID int) (int, error) {
+	var count int
 
-	logger.Info("database", "updating messages seen", "chat_id", chatID, "count", len(messageIDs))
-
-	placeholders := make([]string, len(messageIDs))
-	args := make([]any, 0, len(messageIDs)+2)
-	args = append(args, seenAt.UTC(), chatID)
-
-	for i, messageID := range messageIDs {
-		placeholders[i] = "?"
-		args = append(args, messageID)
-	}
-
-	_, err := d.db.Exec(fmt.Sprintf(`
-		UPDATE messages
-		SET seen = ?
+	err := d.db.QueryRow(`
+		SELECT COUNT(*)
+		FROM messages
 		WHERE chat_id = ?
-		  AND id IN (%s)
-	`, strings.Join(placeholders, ", ")), args...)
+		  AND id > ?
+		  AND author_id != ?
+	`, chatID, lastReadMessageID, userID).Scan(&count)
 	if err != nil {
-		logger.Error("database", "messages seen update failed", "chat_id", chatID, "count", len(messageIDs), "error", err)
-		return err
+		logger.Error("database", "unread messages count failed", "chat_id", chatID, "last_read_message_id", lastReadMessageID, "error", err)
+		return 0, err
 	}
 
-	logger.Info("database", "messages seen updated", "chat_id", chatID, "count", len(messageIDs))
-
-	return nil
+	return count, nil
 }
 
 func (d *Database) GetMessage(messageID int) (*domain.Message, error) {
@@ -193,7 +173,6 @@ func (d *Database) GetMessage(messageID int) (*domain.Message, error) {
 			chat_id,
 			author_id,
 			created_at,
-			seen,
 			reply_to,
 			nonce,
 			content
@@ -208,7 +187,6 @@ func (d *Database) GetMessage(messageID int) (*domain.Message, error) {
 		&msg.ChatID,
 		&msg.AuthorID,
 		&msg.CreatedAt,
-		&msg.Seen,
 		&msg.ReplyTo,
 		&msg.Nonce,
 		&msg.Content,
@@ -243,7 +221,6 @@ func (d *Database) GetMessages(chatID, beforeID, limit int) ([]domain.Message, e
 				chat_id,
 				author_id,
 				created_at,
-				seen,
 				reply_to,
 				nonce,
 				content
@@ -261,7 +238,6 @@ func (d *Database) GetMessages(chatID, beforeID, limit int) ([]domain.Message, e
 				chat_id,
 				author_id,
 				created_at,
-				seen,
 				reply_to,
 				nonce,
 				content
@@ -290,7 +266,6 @@ func (d *Database) GetMessages(chatID, beforeID, limit int) ([]domain.Message, e
 			&msg.ChatID,
 			&msg.AuthorID,
 			&msg.CreatedAt,
-			&msg.Seen,
 			&msg.ReplyTo,
 			&msg.Nonce,
 			&msg.Content,
@@ -331,7 +306,6 @@ func (d *Database) GetChatLastMessage(chatID int) (*domain.Message, error) {
 			chat_id,
 			author_id,
 			created_at,
-			seen,
 			reply_to,
 			nonce,
 			content
@@ -348,7 +322,6 @@ func (d *Database) GetChatLastMessage(chatID int) (*domain.Message, error) {
 		&msg.ChatID,
 		&msg.AuthorID,
 		&msg.CreatedAt,
-		&msg.Seen,
 		&msg.ReplyTo,
 		&msg.Nonce,
 		&msg.Content,
@@ -394,7 +367,6 @@ func (d *Database) GetChatsLastMessages(chatIDs []int) (map[int]*domain.Message,
 				chat_id,
 				author_id,
 				created_at,
-				seen,
 				reply_to,
 				nonce,
 				content,
@@ -410,7 +382,6 @@ func (d *Database) GetChatsLastMessages(chatIDs []int) (map[int]*domain.Message,
 			chat_id,
 			author_id,
 			created_at,
-			seen,
 			reply_to,
 			nonce,
 			content
@@ -435,7 +406,6 @@ func (d *Database) GetChatsLastMessages(chatIDs []int) (map[int]*domain.Message,
 			&msg.ChatID,
 			&msg.AuthorID,
 			&msg.CreatedAt,
-			&msg.Seen,
 			&msg.ReplyTo,
 			&msg.Nonce,
 			&msg.Content,
@@ -472,19 +442,20 @@ func (d *Database) GetChatsLastMessages(chatIDs []int) (map[int]*domain.Message,
 func (d *Database) GetChatLastReadMessage(chatID int, userID string) (*domain.Message, error) {
 	row := d.db.QueryRow(`
 		SELECT
-			id,
-			chat_id,
-			author_id,
-			created_at,
-			seen,
-			reply_to,
-			nonce,
-			content
-		FROM messages
-		WHERE chat_id = ?
-		  AND seen IS NOT NULL
-		  AND author_id != ?
-		ORDER BY id DESC
+			m.id,
+			m.chat_id,
+			m.author_id,
+			m.created_at,
+			m.reply_to,
+			m.nonce,
+			m.content
+		FROM messages m
+		JOIN chats c ON c.id = m.chat_id
+		WHERE m.chat_id = ?
+		  AND c.last_read_message_id > 0
+		  AND m.id <= c.last_read_message_id
+		  AND m.author_id != ?
+		ORDER BY m.id DESC
 		LIMIT 1
 	`, chatID, userID)
 
@@ -495,7 +466,6 @@ func (d *Database) GetChatLastReadMessage(chatID int, userID string) (*domain.Me
 		&msg.ChatID,
 		&msg.AuthorID,
 		&msg.CreatedAt,
-		&msg.Seen,
 		&msg.ReplyTo,
 		&msg.Nonce,
 		&msg.Content,
@@ -538,29 +508,29 @@ func (d *Database) GetChatsLastReadMessages(chatIDs []int, userID string) (map[i
 	query := fmt.Sprintf(`
 		WITH ranked_messages AS (
 			SELECT
-				id,
-				chat_id,
-				author_id,
-				created_at,
-				seen,
-				reply_to,
-				nonce,
-				content,
+				m.id,
+				m.chat_id,
+				m.author_id,
+				m.created_at,
+				m.reply_to,
+				m.nonce,
+				m.content,
 				ROW_NUMBER() OVER (
-					PARTITION BY chat_id
-					ORDER BY id DESC
+					PARTITION BY m.chat_id
+					ORDER BY m.id DESC
 				) AS rn
-			FROM messages
-			WHERE chat_id IN (%s)
-			  AND seen IS NOT NULL
-			  AND author_id != ?
+			FROM messages m
+			JOIN chats c ON c.id = m.chat_id
+			WHERE m.chat_id IN (%s)
+			  AND c.last_read_message_id > 0
+			  AND m.id <= c.last_read_message_id
+			  AND m.author_id != ?
 		)
 		SELECT
 			id,
 			chat_id,
 			author_id,
 			created_at,
-			seen,
 			reply_to,
 			nonce,
 			content
@@ -585,7 +555,6 @@ func (d *Database) GetChatsLastReadMessages(chatIDs []int, userID string) (map[i
 			&msg.ChatID,
 			&msg.AuthorID,
 			&msg.CreatedAt,
-			&msg.Seen,
 			&msg.ReplyTo,
 			&msg.Nonce,
 			&msg.Content,
@@ -647,7 +616,6 @@ func (d *Database) populateReplies(messages []domain.Message) error {
 			chat_id,
 			author_id,
 			created_at,
-			seen,
 			reply_to,
 			nonce,
 			content
@@ -670,7 +638,6 @@ func (d *Database) populateReplies(messages []domain.Message) error {
 			&reply.ChatID,
 			&reply.AuthorID,
 			&reply.CreatedAt,
-			&reply.Seen,
 			&reply.ReplyTo,
 			&reply.Nonce,
 			&reply.Content,

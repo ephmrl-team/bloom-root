@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/ephmrl-team/bloom-root/domain"
 	"github.com/ephmrl-team/bloom-root/logger"
@@ -119,7 +120,7 @@ func (d *Database) SaveChats(chats []domain.ChatWithKeys) error {
 
 func (d *Database) GetChat(chatID int, userID string) (*domain.ChatWithKeys, error) {
 	row := d.db.QueryRow(`
-		SELECT id, members, handshake, chat_key, sync_key, created_at
+		SELECT id, members, handshake, chat_key, sync_key, last_read_message_id, last_read_at, unread_count, created_at
 		FROM chats
 		WHERE id = ?
 	`, chatID)
@@ -130,15 +131,33 @@ func (d *Database) GetChat(chatID int, userID string) (*domain.ChatWithKeys, err
 		handshakeJSON  string
 		encodedChatKey string
 		encodedSyncKey string
+		lastReadAt     sql.NullTime
 	)
 
-	err := row.Scan(&chat.ID, &membersJSON, &handshakeJSON, &encodedChatKey, &encodedSyncKey, &chat.CreatedAt)
+	chatWithKeys := &domain.ChatWithKeys{}
+
+	err := row.Scan(
+		&chat.ID,
+		&membersJSON,
+		&handshakeJSON,
+		&encodedChatKey,
+		&encodedSyncKey,
+		&chatWithKeys.LastReadMessageID,
+		&lastReadAt,
+		&chatWithKeys.UnreadCount,
+		&chat.CreatedAt,
+	)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, nil
 		}
 		logger.Error("database", "chat load failed", "chat_id", chatID, "error", err)
 		return nil, err
+	}
+
+	if lastReadAt.Valid {
+		at := lastReadAt.Time.UTC()
+		chatWithKeys.LastReadAt = &at
 	}
 
 	if err := json.Unmarshal([]byte(membersJSON), &chat.Members); err != nil {
@@ -163,11 +182,9 @@ func (d *Database) GetChat(chatID int, userID string) (*domain.ChatWithKeys, err
 		return nil, err
 	}
 
-	chatWithKeys := &domain.ChatWithKeys{
-		RawChat: chat,
-		ChatKey: chatKeyBytes,
-		SyncKey: syncKeyBytes,
-	}
+	chatWithKeys.RawChat = chat
+	chatWithKeys.ChatKey = chatKeyBytes
+	chatWithKeys.SyncKey = syncKeyBytes
 
 	lastMsg, err := d.GetChatLastMessage(chatID)
 	if err != nil {
@@ -188,7 +205,7 @@ func (d *Database) GetChat(chatID int, userID string) (*domain.ChatWithKeys, err
 
 func (d *Database) GetChats(userID string) ([]domain.ChatWithKeys, error) {
 	rows, err := d.db.Query(`
-		SELECT id, members, handshake, chat_key, sync_key, created_at
+		SELECT id, members, handshake, chat_key, sync_key, last_read_message_id, last_read_at, unread_count, created_at
 		FROM chats
 	`)
 	if err != nil {
@@ -207,6 +224,9 @@ func (d *Database) GetChats(userID string) ([]domain.ChatWithKeys, error) {
 			handshakeJSON  string
 			encodedChatKey string
 			encodedSyncKey string
+			lastReadAt     sql.NullTime
+			lastReadID     int
+			unreadCount    int
 		)
 
 		if err := rows.Scan(
@@ -215,6 +235,9 @@ func (d *Database) GetChats(userID string) ([]domain.ChatWithKeys, error) {
 			&handshakeJSON,
 			&encodedChatKey,
 			&encodedSyncKey,
+			&lastReadID,
+			&lastReadAt,
+			&unreadCount,
 			&chat.CreatedAt,
 		); err != nil {
 			logger.Error("database", "chat scan failed", "error", err)
@@ -243,11 +266,20 @@ func (d *Database) GetChats(userID string) ([]domain.ChatWithKeys, error) {
 			return nil, err
 		}
 
-		chats = append(chats, domain.ChatWithKeys{
-			RawChat: chat,
-			ChatKey: chatKeyBytes,
-			SyncKey: syncKeyBytes,
-		})
+		chatWithKeys := domain.ChatWithKeys{
+			RawChat:           chat,
+			ChatKey:           chatKeyBytes,
+			SyncKey:           syncKeyBytes,
+			LastReadMessageID: lastReadID,
+			UnreadCount:       unreadCount,
+		}
+
+		if lastReadAt.Valid {
+			at := lastReadAt.Time.UTC()
+			chatWithKeys.LastReadAt = &at
+		}
+
+		chats = append(chats, chatWithKeys)
 
 		chatIDs = append(chatIDs, chat.ID)
 	}
@@ -360,4 +392,79 @@ func (d *Database) GetMissingChatIDs(chatIDs []int) ([]int, error) {
 	logger.Info("database", "missing chats checked", "chat_count", len(chatIDs), "missing_count", len(missing))
 
 	return missing, nil
+}
+
+func (d *Database) SaveChatReadState(chatID, lastReadMessageID int, lastReadAt *time.Time, unreadCount int) error {
+	if unreadCount < 0 {
+		unreadCount = 0
+	}
+
+	var readAt any
+	if lastReadAt != nil {
+		readAt = lastReadAt.UTC()
+	}
+
+	_, err := d.db.Exec(`
+		UPDATE chats
+		SET last_read_message_id = ?,
+		    last_read_at = ?,
+		    unread_count = ?
+		WHERE id = ?
+	`, lastReadMessageID, readAt, unreadCount, chatID)
+	if err != nil {
+		logger.Error("database", "chat read state save failed", "chat_id", chatID, "last_read_message_id", lastReadMessageID, "unread_count", unreadCount, "error", err)
+		return err
+	}
+
+	logger.Info("database", "chat read state saved", "chat_id", chatID, "last_read_message_id", lastReadMessageID, "unread_count", unreadCount)
+
+	return nil
+}
+
+func (d *Database) AdvanceChatReadState(chatID, lastReadMessageID int, lastReadAt time.Time, unreadCount int) error {
+	if unreadCount < 0 {
+		unreadCount = 0
+	}
+
+	_, err := d.db.Exec(`
+		UPDATE chats
+		SET last_read_message_id = CASE
+		        WHEN ? > last_read_message_id THEN ?
+		        ELSE last_read_message_id
+		    END,
+		    last_read_at = CASE
+		        WHEN ? > last_read_message_id THEN ?
+		        ELSE last_read_at
+		    END,
+		    unread_count = ?
+		WHERE id = ?
+	`, lastReadMessageID, lastReadMessageID, lastReadMessageID, lastReadAt.UTC(), unreadCount, chatID)
+	if err != nil {
+		logger.Error("database", "chat read state advance failed", "chat_id", chatID, "last_read_message_id", lastReadMessageID, "unread_count", unreadCount, "error", err)
+		return err
+	}
+
+	logger.Info("database", "chat read state advanced", "chat_id", chatID, "last_read_message_id", lastReadMessageID, "unread_count", unreadCount)
+
+	return nil
+}
+
+func (d *Database) SetChatUnreadCount(chatID, unreadCount int) error {
+	if unreadCount < 0 {
+		unreadCount = 0
+	}
+
+	_, err := d.db.Exec(`
+		UPDATE chats
+		SET unread_count = ?
+		WHERE id = ?
+	`, unreadCount, chatID)
+	if err != nil {
+		logger.Error("database", "chat unread save failed", "chat_id", chatID, "unread_count", unreadCount, "error", err)
+		return err
+	}
+
+	logger.Info("database", "chat unread saved", "chat_id", chatID, "unread_count", unreadCount)
+
+	return nil
 }

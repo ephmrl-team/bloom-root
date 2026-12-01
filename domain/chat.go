@@ -44,14 +44,24 @@ type Chat struct {
 	LastMessage              *Message
 	EncryptedLastReadMessage *RawMessageWithReply `json:"last_read_message,omitempty"`
 	LastReadMessage          *Message
+	ReadState                *ChatReadState `json:"read_state,omitempty"`
+	UnreadCount              int            `json:"unread_count,omitempty"`
+}
+
+type ChatReadState struct {
+	LastReadMessageID int        `json:"last_read_message_id"`
+	LastReadAt        *time.Time `json:"last_read_at,omitempty"`
 }
 
 type ChatWithKeys struct {
 	RawChat
-	ChatKey         []byte
-	SyncKey         []byte
-	LastMessage     *Message `json:"last_message,omitempty"`
-	LastReadMessage *Message `json:"last_read_message,omitempty"`
+	ChatKey           []byte
+	SyncKey           []byte
+	LastMessage       *Message   `json:"last_message,omitempty"`
+	LastReadMessage   *Message   `json:"last_read_message,omitempty"`
+	LastReadMessageID int        `json:"last_read_message_id,omitempty"`
+	LastReadAt        *time.Time `json:"last_read_at,omitempty"`
+	UnreadCount       int        `json:"unread_count"`
 }
 
 type GroupMemberRequest struct {

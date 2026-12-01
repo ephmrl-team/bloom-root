@@ -70,6 +70,9 @@ func NewDatabase(encryptionKey []byte, storagePath string) (*Database, error) {
 	    handshake TEXT NOT NULL,
 	    chat_key TEXT NOT NULL,
 	    sync_key TEXT NOT NULL,
+	    last_read_message_id INTEGER NOT NULL DEFAULT 0,
+	    last_read_at DATETIME,
+	    unread_count INTEGER NOT NULL DEFAULT 0,
 		created_at DATETIME NOT NULL
 	);
 
@@ -77,7 +80,6 @@ func NewDatabase(encryptionKey []byte, storagePath string) (*Database, error) {
 	    id INTEGER PRIMARY KEY,
 	    chat_id INTEGER NOT NULL,
 	    author_id TEXT NOT NULL,
-	    seen DATETIME,
 	    reply_to INTEGER,
 	    nonce TEXT NOT NULL,
 	    content TEXT NOT NULL,
@@ -119,9 +121,6 @@ func NewDatabase(encryptionKey []byte, storagePath string) (*Database, error) {
 
 	CREATE INDEX IF NOT EXISTS idx_messages_reply_to
 	    ON messages(reply_to);
-
-	CREATE INDEX IF NOT EXISTS idx_messages_seen
-	    ON messages(seen);
 
 	CREATE INDEX IF NOT EXISTS idx_messages_created_at
     	ON messages(created_at);

@@ -8,14 +8,13 @@ import (
 )
 
 type RawMessage struct {
-	ID         int        `json:"id"`
-	Version    string     `json:"version"`
-	Ciphertext string     `json:"ciphertext"`
-	Nonce      string     `json:"nonce"`
-	Salt       string     `json:"salt"`
-	ChatID     int        `json:"chat_id"`
-	Seen       *time.Time `json:"seen,omitempty"`
-	ReplyTo    *int       `json:"reply_to,omitempty"`
+	ID         int    `json:"id"`
+	Version    string `json:"version"`
+	Ciphertext string `json:"ciphertext"`
+	Nonce      string `json:"nonce"`
+	Salt       string `json:"salt"`
+	ChatID     int    `json:"chat_id"`
+	ReplyTo    *int   `json:"reply_to,omitempty"`
 }
 
 func (r *RawMessage) UnmarshalJSON(data []byte) error {
@@ -26,7 +25,6 @@ func (r *RawMessage) UnmarshalJSON(data []byte) error {
 		Nonce      string          `json:"nonce"`
 		Salt       string          `json:"salt"`
 		ChatID     int             `json:"chat_id"`
-		Seen       *time.Time      `json:"seen,omitempty"`
 		ReplyTo    json.RawMessage `json:"reply_to,omitempty"`
 	}
 
@@ -41,7 +39,6 @@ func (r *RawMessage) UnmarshalJSON(data []byte) error {
 	r.Nonce = raw.Nonce
 	r.Salt = raw.Salt
 	r.ChatID = raw.ChatID
-	r.Seen = raw.Seen
 
 	if len(raw.ReplyTo) > 0 && string(raw.ReplyTo) != "null" {
 		var id int
@@ -73,7 +70,6 @@ func (r *RawMessageWithReply) UnmarshalJSON(data []byte) error {
 		Nonce      string          `json:"nonce"`
 		Salt       string          `json:"salt"`
 		ChatID     int             `json:"chat_id"`
-		Seen       *time.Time      `json:"seen,omitempty"`
 		ReplyTo    json.RawMessage `json:"reply_to,omitempty"`
 	}
 
@@ -88,7 +84,6 @@ func (r *RawMessageWithReply) UnmarshalJSON(data []byte) error {
 	r.Nonce = raw.Nonce
 	r.Salt = raw.Salt
 	r.ChatID = raw.ChatID
-	r.Seen = raw.Seen
 
 	if len(raw.ReplyTo) > 0 && string(raw.ReplyTo) != "null" {
 		var id int
@@ -136,12 +131,11 @@ type PendingSend struct {
 }
 
 type DecryptedMessage struct {
-	ID        int        `json:"id"`
-	Content   string     `json:"content"`
-	AuthorID  string     `json:"author_id"`
-	Timestamp int64      `json:"timestamp"`
-	CreatedAt time.Time  `json:"created_at"`
-	Seen      *time.Time `json:"seen,omitempty"`
+	ID        int       `json:"id"`
+	Content   string    `json:"content"`
+	AuthorID  string    `json:"author_id"`
+	Timestamp int64     `json:"timestamp"`
+	CreatedAt time.Time `json:"created_at"`
 }
 
 type DecryptedMessageWithReply struct {
@@ -155,9 +149,10 @@ type MarkMessagesSeenRequest struct {
 }
 
 type MarkMessagesSeenResponse struct {
-	Type     string    `json:"type"`
-	UserID   string    `json:"user_id"`
-	ChatID   int       `json:"chat_id"`
-	SeenAt   time.Time `json:"seen_at"`
-	Messages []int     `json:"messages"`
+	Type              string    `json:"type"`
+	UserID            string    `json:"user_id"`
+	ChatID            int       `json:"chat_id"`
+	SeenAt            time.Time `json:"seen_at"`
+	LastReadMessageID int       `json:"last_read_message_id"`
+	Messages          []int     `json:"messages"`
 }

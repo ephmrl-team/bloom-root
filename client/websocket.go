@@ -46,11 +46,12 @@ type MessageNewEvent struct {
 }
 
 type MessageSeenEvent struct {
-	Type     string    `json:"type"`
-	UserID   string    `json:"user_id"`
-	ChatID   int       `json:"chat_id"`
-	SeenAt   time.Time `json:"seen_at"`
-	Messages []int     `json:"messages"`
+	Type              string    `json:"type"`
+	UserID            string    `json:"user_id"`
+	ChatID            int       `json:"chat_id"`
+	SeenAt            time.Time `json:"seen_at"`
+	LastReadMessageID int       `json:"last_read_message_id"`
+	Messages          []int     `json:"messages"`
 }
 
 func (m *MessageNewEvent) UnmarshalJSON(data []byte) error {
@@ -579,6 +580,20 @@ func (c *BloomClient) handleNewMessageEvent(messageEvent *MessageNewEvent) {
 		return
 	}
 
+	if msg.AuthorID == creds.UserID {
+		if err := c.database.AdvanceChatReadState(msg.ChatID, msg.ID, time.Now(), 0); err != nil {
+			logger.Warn("websocket", "message.new read state advance failed", "message_id", msg.ID, "chat_id", msg.ChatID, "error", err)
+		}
+	} else if msg.ID > chat.LastReadMessageID {
+		unreadCount := chat.UnreadCount + 1
+		if localUnread, err := c.database.CountUnreadMessages(msg.ChatID, creds.UserID, chat.LastReadMessageID); err == nil && localUnread > unreadCount {
+			unreadCount = localUnread
+		}
+		if err := c.database.SetChatUnreadCount(msg.ChatID, unreadCount); err != nil {
+			logger.Warn("websocket", "message.new unread save failed", "message_id", msg.ID, "chat_id", msg.ChatID, "error", err)
+		}
+	}
+
 	decryptedWithReply := mappers.MapDomainMessageToDecrypted(&msg)
 	messageJSON, err := json.Marshal(decryptedWithReply)
 	if err != nil {
@@ -605,9 +620,29 @@ func (c *BloomClient) handleMessageSeenEvent(messageSeenEvent *MessageSeenEvent)
 		return
 	}
 
-	if err := c.database.UpdateMessagesSeen(messageSeenEvent.ChatID, messageSeenEvent.Messages, messageSeenEvent.SeenAt); err != nil {
-		logger.Error("websocket", "message.seen update failed", "chat_id", messageSeenEvent.ChatID, "count", len(messageSeenEvent.Messages), "error", err)
+	creds, err := c.getCredentials()
+	if err != nil {
+		logger.Error("websocket", "message.seen credentials load failed", "chat_id", messageSeenEvent.ChatID, "error", err)
 		return
+	}
+
+	if messageSeenEvent.UserID == creds.UserID {
+		unreadCount := 0
+		if chat, err := c.database.GetChat(messageSeenEvent.ChatID, creds.UserID); err == nil && chat != nil {
+			unreadCount = chat.UnreadCount - len(messageSeenEvent.Messages)
+		}
+
+		localUnread, err := c.database.CountUnreadMessages(messageSeenEvent.ChatID, creds.UserID, messageSeenEvent.LastReadMessageID)
+		if err != nil {
+			logger.Warn("websocket", "message.seen unread recount failed", "chat_id", messageSeenEvent.ChatID, "error", err)
+		} else if localUnread > unreadCount {
+			unreadCount = localUnread
+		}
+
+		if err := c.database.AdvanceChatReadState(messageSeenEvent.ChatID, messageSeenEvent.LastReadMessageID, messageSeenEvent.SeenAt, unreadCount); err != nil {
+			logger.Error("websocket", "message.seen read state update failed", "chat_id", messageSeenEvent.ChatID, "last_read_message_id", messageSeenEvent.LastReadMessageID, "error", err)
+			return
+		}
 	}
 
 	messagesSeenJSON, err := json.Marshal(messageSeenEvent)
@@ -624,7 +659,7 @@ func (c *BloomClient) handleMessageSeenEvent(messageSeenEvent *MessageSeenEvent)
 		messagesSeenListener.OnMessagesSeen(messagesSeenJSON)
 	}
 
-	logger.Success("websocket", "message.seen applied", "chat_id", messageSeenEvent.ChatID, "user_id", messageSeenEvent.UserID, "count", len(messageSeenEvent.Messages))
+	logger.Success("websocket", "message.seen applied", "chat_id", messageSeenEvent.ChatID, "user_id", messageSeenEvent.UserID, "count", len(messageSeenEvent.Messages), "last_read_message_id", messageSeenEvent.LastReadMessageID)
 
 	c.notifyChatsUpdated()
 }

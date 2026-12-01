@@ -54,7 +54,6 @@ func MapDomainMessageToDecrypted(msg *domain.Message) domain.DecryptedMessageWit
 			AuthorID:  msg.AuthorID,
 			Timestamp: timestamp,
 			CreatedAt: createdAt,
-			Seen:      msg.Seen,
 		},
 	}
 
@@ -74,7 +73,6 @@ func MapDomainMessageToDecrypted(msg *domain.Message) domain.DecryptedMessageWit
 			AuthorID:  msg.ReplyToMessage.AuthorID,
 			Timestamp: replyTimestamp,
 			CreatedAt: replyCreatedAt,
-			Seen:      msg.ReplyToMessage.Seen,
 		}
 	}
 

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"sort"
+	"time"
 
 	"github.com/ephmrl-team/bloom-root/domain"
 	"github.com/ephmrl-team/bloom-root/logger"
@@ -388,6 +389,10 @@ func (c *BloomClient) sendMessageOnce(ctx context.Context, chatID int, replyToID
 		logger.Warn("message", "message save failed", "chat_id", chatID, "message_id", message.ID, "error", err)
 	}
 
+	if err := c.database.AdvanceChatReadState(chatID, message.ID, time.Now(), 0); err != nil {
+		logger.Warn("message", "chat read state advance failed", "chat_id", chatID, "message_id", message.ID, "error", err)
+	}
+
 	if err := c.forgetPendingSend(chatID, replyToID, content); err != nil {
 		logger.Error("message", "pending send delete failed", "chat_id", chatID, "message_id", message.ID, "error", err)
 		return nil, err
@@ -403,7 +408,6 @@ func (c *BloomClient) sendMessageOnce(ctx context.Context, chatID int, replyToID
 			AuthorID:  message.ReplyToMessage.AuthorID,
 			Timestamp: message.ReplyToMessage.Timestamp,
 			CreatedAt: message.ReplyToMessage.CreatedAt,
-			Seen:      message.ReplyToMessage.Seen,
 		}
 	}
 
@@ -416,7 +420,6 @@ func (c *BloomClient) sendMessageOnce(ctx context.Context, chatID int, replyToID
 			AuthorID:  userIdentity.ID,
 			Timestamp: message.Timestamp,
 			CreatedAt: message.CreatedAt,
-			Seen:      message.Seen,
 		},
 		ReplyTo: replyTo,
 	}, nil
