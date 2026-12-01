@@ -38,12 +38,12 @@ func main() {
 		panic(err)
 	}
 
-	bloomClient := client.NewClient("http://localhost:8080/", "ws://localhost:8080/ws", "./storage", key)
+	bloomClient := client.NewClient("https://api.thebloom.pw/", "ws://api.thebloom.pw/ws", "./storage", key)
 	if err := bloomClient.Initialize(); err != nil {
 		panic(err)
 	}
 
-	fmt.Println(bloomClient.GetLocalChats())
+	// fmt.Println(bloomClient.GetLocalChats())
 
 	bloomClient.RegisterMessagesListener(&MessagesHandler{
 		client: bloomClient,
@@ -51,7 +51,9 @@ func main() {
 
 	bloomClient.RegisterUserListener(&UserHandler{})
 
-	registerResponse, err := bloomClient.Register(nil)
+	token := client.NewCancelToken()
+
+	registerResponse, err := bloomClient.Register(token)
 	if err != nil {
 		panic(err)
 	}
@@ -70,12 +72,14 @@ func main() {
 
 	fmt.Println(user.ID)
 
-	_, err = bloomClient.Login(nil, registerResponse.RawRecoveryKey)
-	if err != nil {
-		panic(err)
-	}
+	fmt.Println(registerResponse.RawRecoveryKey)
 
-	fmt.Println(1)
+	// 	_, err = bloomClient.Login(nil, registerResponse.RawRecoveryKey)
+	// 	if err != nil {
+	// 		panic(err)
+	// 	}
+	//
+	// 	fmt.Println(1)
 
 	// 	editUserRequest := &client.EditRequest{}
 	// 	editUserRequest.Username = "coolusername"

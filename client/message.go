@@ -561,6 +561,28 @@ func (c *BloomClient) SyncMessages(token *CancelToken, chatID, afterID int) ([]d
 	return decrypted, nil
 }
 
+func (c *BloomClient) LoadMessagesJSON(token *CancelToken, sourceType string, chatID, beforeID int) ([]byte, error) {
+	messages, err := c.LoadMessages(token, sourceType, chatID, beforeID)
+	if err != nil {
+		return nil, err
+	}
+	if messages == nil {
+		messages = []domain.DecryptedMessageWithReply{}
+	}
+	return json.Marshal(messages)
+}
+
+func (c *BloomClient) SyncMessagesJSON(token *CancelToken, chatID, afterID int) ([]byte, error) {
+	messages, err := c.SyncMessages(token, chatID, afterID)
+	if err != nil {
+		return nil, err
+	}
+	if messages == nil {
+		messages = []domain.DecryptedMessageWithReply{}
+	}
+	return json.Marshal(messages)
+}
+
 func (c *BloomClient) RegisterMessagesListener(listener MessagesListener) {
 	c.listenerMu.Lock()
 	c.messagesListener = listener
