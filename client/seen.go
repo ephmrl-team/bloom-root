@@ -92,6 +92,14 @@ func (c *BloomClient) MarkMessagesSeen(token *CancelToken, chatID int, messageID
 	return seenJSON, nil
 }
 
+func (c *BloomClient) MarkMessagesSeenJSON(token *CancelToken, chatID int, messageIDsJSON string) ([]byte, error) {
+	var messageIDs []int
+	if err := json.Unmarshal([]byte(messageIDsJSON), &messageIDs); err != nil {
+		return nil, err
+	}
+	return c.MarkMessagesSeen(token, chatID, messageIDs)
+}
+
 func (c *BloomClient) RegisterMessagesSeenListener(listener MessagesSeenListener) {
 	c.listenerMu.Lock()
 	c.messagesSeenListener = listener

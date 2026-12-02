@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"sort"
-	"time"
 
 	"github.com/ephmrl-team/bloom-root/domain"
 	"github.com/ephmrl-team/bloom-root/logger"
@@ -389,8 +388,19 @@ func (c *BloomClient) sendMessageOnce(ctx context.Context, chatID int, replyToID
 		logger.Warn("message", "message save failed", "chat_id", chatID, "message_id", message.ID, "error", err)
 	}
 
-	if err := c.database.AdvanceChatReadState(chatID, message.ID, time.Now(), 0); err != nil {
-		logger.Warn("message", "chat read state advance failed", "chat_id", chatID, "message_id", message.ID, "error", err)
+	lastIncomingID, err := c.database.GetLastIncomingMessageID(chatID, creds.UserID)
+	if err != nil {
+		logger.Warn("message", "last incoming message lookup failed", "chat_id", chatID, "error", err)
+	} else if lastIncomingID > 0 {
+		if _, err := c.MarkMessagesSeen(nil, chatID, []int{lastIncomingID}); err != nil {
+			logger.Warn(
+				"message",
+				"mark last incoming message seen failed",
+				"chat_id", chatID,
+				"message_id", lastIncomingID,
+				"error", err,
+			)
+		}
 	}
 
 	if err := c.forgetPendingSend(chatID, replyToID, content); err != nil {

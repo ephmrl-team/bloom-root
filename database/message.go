@@ -345,6 +345,28 @@ func (d *Database) GetChatLastMessage(chatID int) (*domain.Message, error) {
 	return &slice[0], nil
 }
 
+func (d *Database) GetLastIncomingMessageID(chatID int, userID string) (int, error) {
+	var id int
+
+	err := d.db.QueryRow(`
+		SELECT id
+		FROM messages
+		WHERE chat_id = ?
+		  AND author_id != ?
+		ORDER BY id DESC
+		LIMIT 1
+	`, chatID, userID).Scan(&id)
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return 0, nil
+		}
+		logger.Error("database", "last incoming message load failed", "chat_id", chatID, "error", err)
+		return 0, err
+	}
+
+	return id, nil
+}
+
 func (d *Database) GetChatsLastMessages(chatIDs []int) (map[int]*domain.Message, error) {
 	result := make(map[int]*domain.Message)
 
