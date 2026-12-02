@@ -8,24 +8,26 @@ import (
 )
 
 type RawMessage struct {
-	ID         int    `json:"id"`
-	Version    string `json:"version"`
-	Ciphertext string `json:"ciphertext"`
-	Nonce      string `json:"nonce"`
-	Salt       string `json:"salt"`
-	ChatID     int    `json:"chat_id"`
-	ReplyTo    *int   `json:"reply_to,omitempty"`
+	ID              int    `json:"id"`
+	Version         string `json:"version"`
+	Ciphertext      string `json:"ciphertext"`
+	Nonce           string `json:"nonce"`
+	Salt            string `json:"salt"`
+	ChatID          int    `json:"chat_id"`
+	ReplyTo         *int   `json:"reply_to,omitempty"`
+	ClientMessageID string `json:"client_message_id,omitempty"`
 }
 
 func (r *RawMessage) UnmarshalJSON(data []byte) error {
 	type rawMessageHelper struct {
-		ID         int             `json:"id"`
-		Version    string          `json:"version"`
-		Ciphertext string          `json:"ciphertext"`
-		Nonce      string          `json:"nonce"`
-		Salt       string          `json:"salt"`
-		ChatID     int             `json:"chat_id"`
-		ReplyTo    json.RawMessage `json:"reply_to,omitempty"`
+		ID              int             `json:"id"`
+		Version         string          `json:"version"`
+		Ciphertext      string          `json:"ciphertext"`
+		Nonce           string          `json:"nonce"`
+		Salt            string          `json:"salt"`
+		ChatID          int             `json:"chat_id"`
+		ReplyTo         json.RawMessage `json:"reply_to,omitempty"`
+		ClientMessageID string          `json:"client_message_id,omitempty"`
 	}
 
 	var raw rawMessageHelper
@@ -39,6 +41,7 @@ func (r *RawMessage) UnmarshalJSON(data []byte) error {
 	r.Nonce = raw.Nonce
 	r.Salt = raw.Salt
 	r.ChatID = raw.ChatID
+	r.ClientMessageID = raw.ClientMessageID
 
 	if len(raw.ReplyTo) > 0 && string(raw.ReplyTo) != "null" {
 		var id int
@@ -64,13 +67,14 @@ type RawMessageWithReply struct {
 
 func (r *RawMessageWithReply) UnmarshalJSON(data []byte) error {
 	type rawMessageHelper struct {
-		ID         int             `json:"id"`
-		Version    string          `json:"version"`
-		Ciphertext string          `json:"ciphertext"`
-		Nonce      string          `json:"nonce"`
-		Salt       string          `json:"salt"`
-		ChatID     int             `json:"chat_id"`
-		ReplyTo    json.RawMessage `json:"reply_to,omitempty"`
+		ID              int             `json:"id"`
+		Version         string          `json:"version"`
+		Ciphertext      string          `json:"ciphertext"`
+		Nonce           string          `json:"nonce"`
+		Salt            string          `json:"salt"`
+		ChatID          int             `json:"chat_id"`
+		ReplyTo         json.RawMessage `json:"reply_to,omitempty"`
+		ClientMessageID string          `json:"client_message_id,omitempty"`
 	}
 
 	var raw rawMessageHelper
@@ -84,6 +88,7 @@ func (r *RawMessageWithReply) UnmarshalJSON(data []byte) error {
 	r.Nonce = raw.Nonce
 	r.Salt = raw.Salt
 	r.ChatID = raw.ChatID
+	r.ClientMessageID = raw.ClientMessageID
 
 	if len(raw.ReplyTo) > 0 && string(raw.ReplyTo) != "null" {
 		var id int
@@ -131,12 +136,13 @@ type PendingSend struct {
 }
 
 type DecryptedMessage struct {
-	ID        int       `json:"id"`
-	ChatID    int       `json:"chat_id"`
-	Content   string    `json:"content"`
-	AuthorID  string    `json:"author_id"`
-	Timestamp int64     `json:"timestamp"`
-	CreatedAt time.Time `json:"created_at"`
+	ID              int       `json:"id"`
+	ChatID          int       `json:"chat_id"`
+	Content         string    `json:"content"`
+	AuthorID        string    `json:"author_id"`
+	Timestamp       int64     `json:"timestamp"`
+	CreatedAt       time.Time `json:"created_at"`
+	ClientMessageID string    `json:"client_message_id,omitempty"`
 }
 
 type DecryptedMessageWithReply struct {

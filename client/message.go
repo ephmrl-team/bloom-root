@@ -296,7 +296,7 @@ func (c *BloomClient) loadMessagesAuto(ctx context.Context, chatID, beforeID int
 	return messages, nil
 }
 
-func (c *BloomClient) sendMessage(ctx context.Context, chatID int, replyToID *int, content string) (*domain.DecryptedMessageWithReply, error) {
+func (c *BloomClient) sendMessage(ctx context.Context, chatID int, replyToID *int, content, clientMessageID string) (*domain.DecryptedMessageWithReply, error) {
 	key := pendingSendHash(chatID, replyToValue(replyToID), content)
 
 	c.sendMu.Lock()
@@ -324,12 +324,12 @@ func (c *BloomClient) sendMessage(ctx context.Context, chatID int, replyToID *in
 		c.sendMu.Unlock()
 	}()
 
-	inflight.message, inflight.err = c.sendMessageOnce(ctx, chatID, replyToID, content)
+	inflight.message, inflight.err = c.sendMessageOnce(ctx, chatID, replyToID, content, clientMessageID)
 
 	return inflight.message, inflight.err
 }
 
-func (c *BloomClient) sendMessageOnce(ctx context.Context, chatID int, replyToID *int, content string) (*domain.DecryptedMessageWithReply, error) {
+func (c *BloomClient) sendMessageOnce(ctx context.Context, chatID int, replyToID *int, content, clientMessageID string) (*domain.DecryptedMessageWithReply, error) {
 	logger.Info("message", "message send started", "chat_id", chatID, "reply_id", replyToValue(replyToID), "content_length", len(content))
 
 	creds, err := c.getCredentials()
@@ -368,10 +368,12 @@ func (c *BloomClient) sendMessageOnce(ctx context.Context, chatID int, replyToID
 		return nil, err
 	}
 
-	clientMessageID, err := c.pendingClientMessageID(chatID, replyToID, content)
-	if err != nil {
-		logger.Error("message", "client message id failed", "chat_id", chatID, "error", err)
-		return nil, err
+	if clientMessageID == "" {
+		clientMessageID, err = c.pendingClientMessageID(chatID, replyToID, content)
+		if err != nil {
+			logger.Error("message", "client message id failed", "chat_id", chatID, "error", err)
+			return nil, err
+		}
 	}
 
 	message, err := c.messageManager.Send(ctx, clientMessageID, content, chatID, replyToID, chat.ChatKey, chat.SyncKey, userIdentity, recipientIdentity)
@@ -413,12 +415,13 @@ func (c *BloomClient) sendMessageOnce(ctx context.Context, chatID int, replyToID
 	var replyTo *domain.DecryptedMessage
 	if message.ReplyToMessage != nil {
 		replyTo = &domain.DecryptedMessage{
-			ID:        message.ReplyToMessage.ID,
-			ChatID:    chatID,
-			Content:   string(message.ReplyToMessage.Content),
-			AuthorID:  message.ReplyToMessage.AuthorID,
-			Timestamp: message.ReplyToMessage.Timestamp,
-			CreatedAt: message.ReplyToMessage.CreatedAt,
+			ID:              message.ReplyToMessage.ID,
+			ChatID:          chatID,
+			Content:         string(message.ReplyToMessage.Content),
+			AuthorID:        message.ReplyToMessage.AuthorID,
+			Timestamp:       message.ReplyToMessage.Timestamp,
+			CreatedAt:       message.ReplyToMessage.CreatedAt,
+			ClientMessageID: message.ReplyToMessage.ClientMessageID,
 		}
 	}
 
@@ -426,18 +429,39 @@ func (c *BloomClient) sendMessageOnce(ctx context.Context, chatID int, replyToID
 
 	return &domain.DecryptedMessageWithReply{
 		DecryptedMessage: domain.DecryptedMessage{
-			ID:        message.ID,
-			ChatID:    chatID,
-			Content:   content,
-			AuthorID:  userIdentity.ID,
-			Timestamp: message.Timestamp,
-			CreatedAt: message.CreatedAt,
+			ID:              message.ID,
+			ChatID:          chatID,
+			Content:         content,
+			AuthorID:        userIdentity.ID,
+			Timestamp:       message.Timestamp,
+			CreatedAt:       message.CreatedAt,
+			ClientMessageID: clientMessageID,
 		},
 		ReplyTo: replyTo,
 	}, nil
 }
 
 func (c *BloomClient) SendMessage(token *CancelToken, chatID int, replyToID int, content string) ([]byte, error) {
+	return c.sendMessageJSON(token, chatID, replyToID, content, "")
+}
+
+func (c *BloomClient) SendMessageWithClientID(
+	token *CancelToken,
+	chatID int,
+	replyToID int,
+	content string,
+	clientMessageID string,
+) ([]byte, error) {
+	return c.sendMessageJSON(token, chatID, replyToID, content, clientMessageID)
+}
+
+func (c *BloomClient) sendMessageJSON(
+	token *CancelToken,
+	chatID int,
+	replyToID int,
+	content string,
+	clientMessageID string,
+) ([]byte, error) {
 	if _, err := c.getCredentials(); err != nil {
 		logger.Error("message", "message send failed", "chat_id", chatID, "error", err)
 		return nil, err
@@ -450,7 +474,7 @@ func (c *BloomClient) SendMessage(token *CancelToken, chatID int, replyToID int,
 		replyToPtr = &replyToID
 	}
 
-	message, err := c.sendMessage(token.context(), chatID, replyToPtr, content)
+	message, err := c.sendMessage(token.context(), chatID, replyToPtr, content, clientMessageID)
 	if err != nil {
 		logger.Error("message", "message send failed", "chat_id", chatID, "reply_id", replyToID, "error", err)
 		return nil, err

@@ -49,12 +49,13 @@ func MapDomainMessageToDecrypted(msg *domain.Message) domain.DecryptedMessageWit
 
 	decrypted := domain.DecryptedMessageWithReply{
 		DecryptedMessage: domain.DecryptedMessage{
-			ID:        msg.ID,
-			ChatID:    msg.ChatID,
-			Content:   string(msg.Content),
-			AuthorID:  msg.AuthorID,
-			Timestamp: timestamp,
-			CreatedAt: createdAt,
+			ID:              msg.ID,
+			ChatID:          msg.ChatID,
+			Content:         string(msg.Content),
+			AuthorID:        msg.AuthorID,
+			Timestamp:       timestamp,
+			CreatedAt:       createdAt,
+			ClientMessageID: msg.ClientMessageID,
 		},
 	}
 
@@ -69,12 +70,13 @@ func MapDomainMessageToDecrypted(msg *domain.Message) domain.DecryptedMessageWit
 		}
 
 		decrypted.ReplyTo = &domain.DecryptedMessage{
-			ID:        msg.ReplyToMessage.ID,
-			ChatID:    msg.ChatID,
-			Content:   string(msg.ReplyToMessage.Content),
-			AuthorID:  msg.ReplyToMessage.AuthorID,
-			Timestamp: replyTimestamp,
-			CreatedAt: replyCreatedAt,
+			ID:              msg.ReplyToMessage.ID,
+			ChatID:          msg.ChatID,
+			Content:         string(msg.ReplyToMessage.Content),
+			AuthorID:        msg.ReplyToMessage.AuthorID,
+			Timestamp:       replyTimestamp,
+			CreatedAt:       replyCreatedAt,
+			ClientMessageID: msg.ReplyToMessage.ClientMessageID,
 		}
 	}
 
