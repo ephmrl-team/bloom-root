@@ -325,6 +325,16 @@ func (c *BloomClient) connectAndListen(ctx context.Context, url string) error {
 				}
 
 				c.handlePresenceUpdateEvent(&event)
+			case "typing.update":
+				logger.Info("websocket", "typing.update received", "endpoint", endpoint)
+
+				var event TypingUpdateEvent
+				if err := json.Unmarshal(message, &event); err != nil {
+					logger.Warn("websocket", "typing.update unmarshal failed", "endpoint", endpoint, "error", err)
+					continue
+				}
+
+				c.handleTypingUpdateEvent(&event)
 			}
 		}
 	}

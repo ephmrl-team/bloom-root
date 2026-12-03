@@ -7,6 +7,7 @@ typedef void (*chats_callback_t)(const char* json_data);
 typedef void (*user_callback_t)(const char* json_data);
 typedef void (*messages_callback_t)(const char* json_data);
 typedef void (*messages_seen_callback_t)(const char* json_data);
+typedef void (*typing_callback_t)(const char* json_data);
 typedef void (*error_callback_t)(const char* json_data);
 
 static inline void call_chats_callback(chats_callback_t cb, const char* json_data) {
@@ -28,6 +29,12 @@ static inline void call_messages_callback(messages_callback_t cb, const char* js
 }
 
 static inline void call_messages_seen_callback(messages_seen_callback_t cb, const char* json_data) {
+    if (cb != NULL) {
+        cb(json_data);
+    }
+}
+
+static inline void call_typing_callback(typing_callback_t cb, const char* json_data) {
     if (cb != NULL) {
         cb(json_data);
     }
@@ -323,6 +330,28 @@ func CloseChat(chatID C.int) *C.char {
 	return nil
 }
 
+//export StartTyping
+func StartTyping(chatID C.int) *C.char {
+	if globalClient == nil {
+		return notInitializedJSON()
+	}
+	if err := globalClient.StartTyping(int(chatID)); err != nil {
+		return makeErrorJSON(err)
+	}
+	return nil
+}
+
+//export StopTyping
+func StopTyping(chatID C.int) *C.char {
+	if globalClient == nil {
+		return notInitializedJSON()
+	}
+	if err := globalClient.StopTyping(int(chatID)); err != nil {
+		return makeErrorJSON(err)
+	}
+	return nil
+}
+
 //export SendMessage
 func SendMessage(chatID C.int, replyToID C.int, content *C.char) *C.char {
 	if globalClient == nil {
@@ -478,6 +507,30 @@ func RegisterMessagesSeenCallback(cb C.messages_seen_callback_t) {
 func UnregisterMessagesSeenCallback() {
 	if globalClient != nil {
 		globalClient.UnregisterMessagesSeenListener()
+	}
+}
+
+type cgoTypingListener struct {
+	callback C.typing_callback_t
+}
+
+func (l *cgoTypingListener) OnTypingUpdated(typingJSON []byte) {
+	cStr := C.CString(string(typingJSON))
+	defer C.free(unsafe.Pointer(cStr))
+	C.call_typing_callback(l.callback, cStr)
+}
+
+//export RegisterTypingCallback
+func RegisterTypingCallback(cb C.typing_callback_t) {
+	if globalClient != nil {
+		globalClient.RegisterTypingListener(&cgoTypingListener{callback: cb})
+	}
+}
+
+//export UnregisterTypingCallback
+func UnregisterTypingCallback() {
+	if globalClient != nil {
+		globalClient.UnregisterTypingListener()
 	}
 }
 
