@@ -376,6 +376,10 @@ func (c *BloomClient) getChatsContext(ctx context.Context) (*[]ChatResponse, err
 		chat := &chatsSlice[i]
 		chatsMap[chat.ID] = chat
 
+		if chat.Type == "private" {
+			c.setChatPresence(chat.ID, chat.Online, chat.LastSeenAt)
+		}
+
 		recipient, err := getChatRecipient(chat, creds.UserID)
 		if err != nil {
 			logger.Warn("chat", "chat skipped", "chat_id", chat.ID, "error", err)
@@ -401,6 +405,11 @@ func (c *BloomClient) getChatsContext(ctx context.Context) (*[]ChatResponse, err
 			RawChat:   chat.RawChat,
 			Me:        creds.UserJSON,
 			Recipient: recipientJSON,
+		}
+
+		if presence, ok := c.getChatPresence(chat.ID); ok {
+			newChatObject.Online = presence.Online
+			newChatObject.LastSeenAt = presence.LastSeenAt
 		}
 
 		if lc, exists := localChatsMap[chat.ID]; exists {
@@ -797,6 +806,11 @@ func (c *BloomClient) getLocalChats() ([]ChatResponse, error) {
 			LastReadMessage:   lastReadMessage,
 			LastReadMessageID: chat.LastReadMessageID,
 			UnreadCount:       chat.UnreadCount,
+		}
+
+		if presence, ok := c.getChatPresence(chat.ID); ok {
+			newChatObject.Online = presence.Online
+			newChatObject.LastSeenAt = presence.LastSeenAt
 		}
 
 		result = append(result, newChatObject)

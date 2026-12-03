@@ -30,12 +30,14 @@ type GroupMember struct {
 }
 
 type RawChat struct {
-	ID        int        `json:"id"`
-	Members   *[]User    `json:"members,omitempty"`
-	Handshake *Handshake `json:"handshake,omitempty"`
-	Title     string     `json:"title,omitempty"`
-	Type      string     `json:"type"`
-	CreatedAt time.Time  `json:"created_at"`
+	ID         int        `json:"id"`
+	Members    *[]User    `json:"members,omitempty"`
+	Handshake  *Handshake `json:"handshake,omitempty"`
+	Title      string     `json:"title,omitempty"`
+	Type       string     `json:"type"`
+	CreatedAt  time.Time  `json:"created_at"`
+	Online     bool       `json:"online"`
+	LastSeenAt *time.Time `json:"last_seen_at"`
 }
 
 type Chat struct {

@@ -165,6 +165,9 @@ func (c *BloomClient) stopWebSocket() {
 	c.wsHasConnected = false
 	c.wsMu.Unlock()
 
+	c.clearActiveChat()
+	c.clearChatPresence()
+
 	logger.Info("websocket", "websocket stopped")
 }
 
@@ -185,6 +188,18 @@ func (c *BloomClient) connectAndListen(ctx context.Context, url string) error {
 		return fmt.Errorf("websocket dial error: %w", err)
 	}
 	defer conn.Close()
+
+	c.wsConnMu.Lock()
+	c.wsConn = conn
+	c.wsConnMu.Unlock()
+
+	defer func() {
+		c.wsConnMu.Lock()
+		if c.wsConn == conn {
+			c.wsConn = nil
+		}
+		c.wsConnMu.Unlock()
+	}()
 
 	_ = conn.SetReadDeadline(time.Now().Add(wsPongWait))
 	conn.SetPongHandler(func(string) error {
@@ -230,6 +245,8 @@ func (c *BloomClient) connectAndListen(ctx context.Context, url string) error {
 			}
 		}
 	}()
+
+	c.restoreActiveChat()
 
 	reconnected := c.markConnected()
 	if reconnected {
@@ -298,6 +315,16 @@ func (c *BloomClient) connectAndListen(ctx context.Context, url string) error {
 				}
 
 				c.handleMessageSeenEvent(&event)
+			case "presence.update":
+				logger.Info("websocket", "presence.update received", "endpoint", endpoint)
+
+				var event PresenceUpdateEvent
+				if err := json.Unmarshal(message, &event); err != nil {
+					logger.Warn("websocket", "presence.update unmarshal failed", "endpoint", endpoint, "error", err)
+					continue
+				}
+
+				c.handlePresenceUpdateEvent(&event)
 			}
 		}
 	}

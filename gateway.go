@@ -301,6 +301,28 @@ func GetLocalChats() *C.char {
 	return C.CString(string(res))
 }
 
+//export OpenChat
+func OpenChat(chatID C.int) *C.char {
+	if globalClient == nil {
+		return notInitializedJSON()
+	}
+	if err := globalClient.OpenChat(int(chatID)); err != nil {
+		return makeErrorJSON(err)
+	}
+	return nil
+}
+
+//export CloseChat
+func CloseChat(chatID C.int) *C.char {
+	if globalClient == nil {
+		return notInitializedJSON()
+	}
+	if err := globalClient.CloseChat(int(chatID)); err != nil {
+		return makeErrorJSON(err)
+	}
+	return nil
+}
+
 //export SendMessage
 func SendMessage(chatID C.int, replyToID C.int, content *C.char) *C.char {
 	if globalClient == nil {

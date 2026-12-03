@@ -23,6 +23,7 @@ import (
 	exchangeManager "github.com/ephmrl-team/bloom-root/managers/exchange"
 	messageManager "github.com/ephmrl-team/bloom-root/managers/message"
 	userManager "github.com/ephmrl-team/bloom-root/managers/user"
+	"github.com/gorilla/websocket"
 	"github.com/slipe-fun/skid-v4/pkg/identity"
 )
 
@@ -84,11 +85,19 @@ type BloomClient struct {
 
 	wsConnected        bool
 	wsMu               sync.Mutex
+	wsConn             *websocket.Conn
+	wsConnMu           sync.Mutex
+	wsWriteMu          sync.Mutex
 	wsCancel           context.CancelFunc
 	wsDone             chan struct{}
 	wsCancelMu         sync.Mutex
 	wsHasConnected     bool
 	connectionListener ConnectionListener
+
+	activeChatID int
+	activeChatMu sync.Mutex
+	presence     map[int]chatPresence
+	presenceMu   sync.RWMutex
 
 	lastChatsHash    [32]byte
 	hasLastChatsHash bool
@@ -150,6 +159,7 @@ func NewClientWithOptions(baseURL, wsURL, storagePath string, encryptionKey []by
 		messageManager:  messageManager.NewMessageManager(mc),
 		storagePath:     storagePath,
 		encryptionKey:   localKey,
+		presence:        make(map[int]chatPresence),
 		sendInflight:    make(map[string]*inflightSend),
 	}
 }
