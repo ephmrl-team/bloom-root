@@ -368,6 +368,7 @@ func (c *BloomClient) getChatsContext(ctx context.Context) (*[]ChatResponse, err
 	var ids []int
 	var members []domain.User
 	var messages []domain.Message
+	var updatedChats []domain.ChatWithKeys
 
 	chatsMap := make(map[int]*domain.Chat, len(chatsSlice))
 	resultMap := make(map[int]int)
@@ -375,6 +376,22 @@ func (c *BloomClient) getChatsContext(ctx context.Context) (*[]ChatResponse, err
 	for i := range chatsSlice {
 		chat := &chatsSlice[i]
 		chatsMap[chat.ID] = chat
+
+		if lc, exists := localChatsMap[chat.ID]; exists {
+			rawChat := chat.RawChat
+			if rawChat.Members == nil {
+				rawChat.Members = lc.Members
+			}
+			if rawChat.Handshake == nil {
+				rawChat.Handshake = lc.Handshake
+			}
+
+			updatedChats = append(updatedChats, domain.ChatWithKeys{
+				RawChat: rawChat,
+				ChatKey: lc.ChatKey,
+				SyncKey: lc.SyncKey,
+			})
+		}
 
 		if chat.Type == "private" {
 			c.setChatPresence(chat.ID, chat.Online, chat.LastSeenAt)
@@ -591,13 +608,17 @@ func (c *BloomClient) getChatsContext(ctx context.Context) (*[]ChatResponse, err
 		missingChats = append(missingChats, newChat)
 	}
 
-	if len(missingChats) > 0 {
-		err = c.database.SaveChats(missingChats)
+	chatsToSave := make([]domain.ChatWithKeys, 0, len(missingChats)+len(updatedChats))
+	chatsToSave = append(chatsToSave, missingChats...)
+	chatsToSave = append(chatsToSave, updatedChats...)
+
+	if len(chatsToSave) > 0 {
+		err = c.database.SaveChats(chatsToSave)
 		if err != nil {
-			logger.Error("chat", "chats save failed", "count", len(missingChats), "error", err)
+			logger.Error("chat", "chats save failed", "count", len(chatsToSave), "error", err)
 			return nil, err
 		}
-		logger.Success("chat", "chats saved", "count", len(missingChats))
+		logger.Success("chat", "chats saved", "count", len(chatsToSave))
 	}
 
 	if len(brokenChats) > 0 {
