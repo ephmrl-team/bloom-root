@@ -120,7 +120,8 @@ func (d *Database) SaveChats(chats []domain.ChatWithKeys) error {
 
 func (d *Database) GetChat(chatID int, userID string) (*domain.ChatWithKeys, error) {
 	row := d.db.QueryRow(`
-		SELECT id, members, handshake, chat_key, sync_key, last_read_message_id, last_read_at, unread_count, created_at
+		SELECT id, members, handshake, chat_key, sync_key, last_read_message_id, last_read_at,
+		       peer_last_read_message_id, peer_last_read_at, unread_count, created_at
 		FROM chats
 		WHERE id = ?
 	`, chatID)
@@ -132,6 +133,7 @@ func (d *Database) GetChat(chatID int, userID string) (*domain.ChatWithKeys, err
 		encodedChatKey string
 		encodedSyncKey string
 		lastReadAt     sql.NullTime
+		peerLastReadAt sql.NullTime
 	)
 
 	chatWithKeys := &domain.ChatWithKeys{}
@@ -144,6 +146,8 @@ func (d *Database) GetChat(chatID int, userID string) (*domain.ChatWithKeys, err
 		&encodedSyncKey,
 		&chatWithKeys.LastReadMessageID,
 		&lastReadAt,
+		&chatWithKeys.PeerLastReadMessageID,
+		&peerLastReadAt,
 		&chatWithKeys.UnreadCount,
 		&chat.CreatedAt,
 	)
@@ -158,6 +162,11 @@ func (d *Database) GetChat(chatID int, userID string) (*domain.ChatWithKeys, err
 	if lastReadAt.Valid {
 		at := lastReadAt.Time.UTC()
 		chatWithKeys.LastReadAt = &at
+	}
+
+	if peerLastReadAt.Valid {
+		at := peerLastReadAt.Time.UTC()
+		chatWithKeys.PeerLastReadAt = &at
 	}
 
 	if err := json.Unmarshal([]byte(membersJSON), &chat.Members); err != nil {
@@ -205,7 +214,8 @@ func (d *Database) GetChat(chatID int, userID string) (*domain.ChatWithKeys, err
 
 func (d *Database) GetChats(userID string) ([]domain.ChatWithKeys, error) {
 	rows, err := d.db.Query(`
-		SELECT id, members, handshake, chat_key, sync_key, last_read_message_id, last_read_at, unread_count, created_at
+		SELECT id, members, handshake, chat_key, sync_key, last_read_message_id, last_read_at,
+		       peer_last_read_message_id, peer_last_read_at, unread_count, created_at
 		FROM chats
 	`)
 	if err != nil {
@@ -225,7 +235,9 @@ func (d *Database) GetChats(userID string) ([]domain.ChatWithKeys, error) {
 			encodedChatKey string
 			encodedSyncKey string
 			lastReadAt     sql.NullTime
+			peerLastReadAt sql.NullTime
 			lastReadID     int
+			peerLastReadID int
 			unreadCount    int
 		)
 
@@ -237,6 +249,8 @@ func (d *Database) GetChats(userID string) ([]domain.ChatWithKeys, error) {
 			&encodedSyncKey,
 			&lastReadID,
 			&lastReadAt,
+			&peerLastReadID,
+			&peerLastReadAt,
 			&unreadCount,
 			&chat.CreatedAt,
 		); err != nil {
@@ -267,16 +281,22 @@ func (d *Database) GetChats(userID string) ([]domain.ChatWithKeys, error) {
 		}
 
 		chatWithKeys := domain.ChatWithKeys{
-			RawChat:           chat,
-			ChatKey:           chatKeyBytes,
-			SyncKey:           syncKeyBytes,
-			LastReadMessageID: lastReadID,
-			UnreadCount:       unreadCount,
+			RawChat:               chat,
+			ChatKey:               chatKeyBytes,
+			SyncKey:               syncKeyBytes,
+			LastReadMessageID:     lastReadID,
+			PeerLastReadMessageID: peerLastReadID,
+			UnreadCount:           unreadCount,
 		}
 
 		if lastReadAt.Valid {
 			at := lastReadAt.Time.UTC()
 			chatWithKeys.LastReadAt = &at
+		}
+
+		if peerLastReadAt.Valid {
+			at := peerLastReadAt.Time.UTC()
+			chatWithKeys.PeerLastReadAt = &at
 		}
 
 		chats = append(chats, chatWithKeys)
@@ -445,6 +465,33 @@ func (d *Database) AdvanceChatReadState(chatID, lastReadMessageID int, lastReadA
 	}
 
 	logger.Info("database", "chat read state advanced", "chat_id", chatID, "last_read_message_id", lastReadMessageID, "unread_count", unreadCount)
+
+	return nil
+}
+
+func (d *Database) AdvanceChatPeerReadState(chatID, lastReadMessageID int, lastReadAt time.Time) error {
+	if lastReadMessageID <= 0 {
+		return nil
+	}
+
+	_, err := d.db.Exec(`
+		UPDATE chats
+		SET peer_last_read_message_id = CASE
+		        WHEN ? > peer_last_read_message_id THEN ?
+		        ELSE peer_last_read_message_id
+		    END,
+		    peer_last_read_at = CASE
+		        WHEN ? > peer_last_read_message_id THEN ?
+		        ELSE peer_last_read_at
+		    END
+		WHERE id = ?
+	`, lastReadMessageID, lastReadMessageID, lastReadMessageID, lastReadAt.UTC(), chatID)
+	if err != nil {
+		logger.Error("database", "chat peer read state advance failed", "chat_id", chatID, "last_read_message_id", lastReadMessageID, "error", err)
+		return err
+	}
+
+	logger.Info("database", "chat peer read state advanced", "chat_id", chatID, "last_read_message_id", lastReadMessageID)
 
 	return nil
 }

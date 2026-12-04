@@ -680,6 +680,12 @@ func (c *BloomClient) handleMessageSeenEvent(messageSeenEvent *MessageSeenEvent)
 			logger.Error("websocket", "message.seen read state update failed", "chat_id", messageSeenEvent.ChatID, "last_read_message_id", messageSeenEvent.LastReadMessageID, "error", err)
 			return
 		}
+	} else {
+		// The peer read our messages: remember it locally so the receipts survive a reload,
+		// because the server does not replay message.seen events in message history.
+		if err := c.database.AdvanceChatPeerReadState(messageSeenEvent.ChatID, messageSeenEvent.LastReadMessageID, messageSeenEvent.SeenAt); err != nil {
+			logger.Warn("websocket", "message.seen peer read state update failed", "chat_id", messageSeenEvent.ChatID, "last_read_message_id", messageSeenEvent.LastReadMessageID, "error", err)
+		}
 	}
 
 	messagesSeenJSON, err := json.Marshal(messageSeenEvent)

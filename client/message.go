@@ -491,7 +491,52 @@ func (c *BloomClient) sendMessageJSON(
 	return messageJSON, nil
 }
 
+func (c *BloomClient) applyPeerSeen(chatID int, messages []domain.DecryptedMessageWithReply) {
+	if len(messages) == 0 {
+		return
+	}
+
+	creds, err := c.getCredentials()
+	if err != nil {
+		logger.Warn("message", "peer read state credentials load failed", "chat_id", chatID, "error", err)
+		return
+	}
+
+	chat, err := c.database.GetChat(chatID, creds.UserID)
+	if err != nil {
+		logger.Warn("message", "peer read state load failed", "chat_id", chatID, "error", err)
+		return
+	}
+	if chat == nil || chat.PeerLastReadMessageID <= 0 || chat.PeerLastReadAt == nil {
+		return
+	}
+
+	seenAt := chat.PeerLastReadAt.UTC()
+	for i := range messages {
+		if messages[i].AuthorID != creds.UserID || messages[i].ID <= 0 {
+			continue
+		}
+		if messages[i].ID > chat.PeerLastReadMessageID {
+			continue
+		}
+
+		at := seenAt
+		messages[i].SeenAt = &at
+	}
+}
+
 func (c *BloomClient) LoadMessages(token *CancelToken, sourceType string, chatID, beforeID int) ([]domain.DecryptedMessageWithReply, error) {
+	messages, err := c.loadMessages(token, sourceType, chatID, beforeID)
+	if err != nil {
+		return nil, err
+	}
+
+	c.applyPeerSeen(chatID, messages)
+
+	return messages, nil
+}
+
+func (c *BloomClient) loadMessages(token *CancelToken, sourceType string, chatID, beforeID int) ([]domain.DecryptedMessageWithReply, error) {
 	if _, err := c.getCredentials(); err != nil {
 		logger.Error("message", "messages load failed", "chat_id", chatID, "source", sourceType, "before_id", beforeID, "error", err)
 		return nil, err
@@ -546,6 +591,17 @@ func (c *BloomClient) LoadMessages(token *CancelToken, sourceType string, chatID
 }
 
 func (c *BloomClient) SyncMessages(token *CancelToken, chatID, afterID int) ([]domain.DecryptedMessageWithReply, error) {
+	messages, err := c.syncMessages(token, chatID, afterID)
+	if err != nil {
+		return nil, err
+	}
+
+	c.applyPeerSeen(chatID, messages)
+
+	return messages, nil
+}
+
+func (c *BloomClient) syncMessages(token *CancelToken, chatID, afterID int) ([]domain.DecryptedMessageWithReply, error) {
 	if _, err := c.getCredentials(); err != nil {
 		logger.Error("message", "messages sync failed", "chat_id", chatID, "after_id", afterID, "error", err)
 		return nil, err

@@ -73,6 +73,8 @@ func NewDatabase(encryptionKey []byte, storagePath string) (*Database, error) {
 	    last_read_message_id INTEGER NOT NULL DEFAULT 0,
 	    last_read_at DATETIME,
 	    unread_count INTEGER NOT NULL DEFAULT 0,
+	    peer_last_read_message_id INTEGER NOT NULL DEFAULT 0,
+	    peer_last_read_at DATETIME,
 		created_at DATETIME NOT NULL
 	);
 

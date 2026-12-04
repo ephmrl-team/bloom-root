@@ -64,6 +64,9 @@ type ChatWithKeys struct {
 	LastReadMessageID int        `json:"last_read_message_id,omitempty"`
 	LastReadAt        *time.Time `json:"last_read_at,omitempty"`
 	UnreadCount       int        `json:"unread_count"`
+
+	PeerLastReadMessageID int        `json:"peer_last_read_message_id,omitempty"`
+	PeerLastReadAt        *time.Time `json:"peer_last_read_at,omitempty"`
 }
 
 type GroupMemberRequest struct {

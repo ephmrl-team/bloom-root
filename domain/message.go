@@ -148,6 +148,7 @@ type DecryptedMessage struct {
 type DecryptedMessageWithReply struct {
 	DecryptedMessage
 	ReplyTo *DecryptedMessage `json:"reply_to,omitempty"`
+	SeenAt  *time.Time        `json:"seen_at,omitempty"`
 }
 
 type MarkMessagesSeenRequest struct {
