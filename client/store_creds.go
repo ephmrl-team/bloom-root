@@ -249,8 +249,11 @@ func (c *BloomClient) ClearCredentials() {
 
 	if len(clearErrs) > 0 {
 		c.reportBackgroundError(errors.Join(clearErrs...))
+		_ = logger.Clear()
 		return
 	}
 
-	logger.Success("credentials", "credentials cleared")
+	if err := logger.Clear(); err != nil {
+		logger.Error("credentials", "log clear failed", "error", err)
+	}
 }

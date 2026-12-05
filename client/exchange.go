@@ -659,7 +659,7 @@ func (c *BloomClient) Exchange(token *CancelToken, exchangeType, roomID, fingerp
 					continue
 				}
 
-				logger.Error("exchange", "exchange server error", "type", exchangeType, "room_id", roomID, "message", event.Message)
+				logger.Error("exchange", "exchange server error", "type", exchangeType, "room_id", roomID, "message_length", len(event.Message))
 
 				if event.Message == "" {
 					return "", errors.New("exchange failed")

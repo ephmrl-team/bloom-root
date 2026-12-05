@@ -190,7 +190,7 @@ func (c *BloomClient) Initialize() error {
 		return nil
 	}
 
-	if err := logger.Init(c.storagePath); err != nil {
+	if err := logger.Init(c.storagePath, c.encryptionKey); err != nil {
 		fmt.Println("failed to initialize logger:", err)
 	}
 
