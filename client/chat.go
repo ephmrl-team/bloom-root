@@ -647,6 +647,16 @@ func (c *BloomClient) getChatsContext(ctx context.Context) (*[]ChatResponse, err
 		logger.Warn("chat", "broken chats skipped", "count", len(brokenChats))
 	}
 
+	for i := range result {
+		chat, ok := chatsMap[result[i].ID]
+		if !ok || chat.PeerReadState == nil || result[i].LastMessage == nil {
+			continue
+		}
+		if result[i].LastMessage.ID <= chat.PeerReadState.LastReadMessageID {
+			result[i].LastMessage.SeenAt = chat.PeerReadState.LastReadAt
+		}
+	}
+
 	if len(members) > 0 {
 		if err := c.database.SaveUsers(members); err != nil {
 			logger.Warn("chat", "users save failed", "count", len(members), "error", err)
@@ -826,6 +836,9 @@ func (c *BloomClient) getLocalChats() ([]ChatResponse, error) {
 		var lastMessage *domain.DecryptedMessageWithReply
 		if chat.LastMessage != nil {
 			mapped := mappers.MapDomainMessageToDecrypted(chat.LastMessage)
+			if chat.PeerLastReadAt != nil && mapped.ID <= chat.PeerLastReadMessageID {
+				mapped.SeenAt = chat.PeerLastReadAt
+			}
 			lastMessage = &mapped
 		}
 
