@@ -53,6 +53,16 @@ func (c *BloomClient) MarkMessagesSeen(token *CancelToken, chatID int, messageID
 	logger.Info("seen", "messages filtered", "chat_id", chatID, "requested", len(messageIDs), "filtered", len(filtered))
 
 	if len(filtered) == 0 {
+		if chat != nil {
+			unreadCount, err := c.database.CountUnreadMessages(chatID, creds.UserID, chat.LastReadMessageID)
+			if err != nil {
+				logger.Warn("seen", "local unread recount failed", "chat_id", chatID, "error", err)
+			} else if err := c.database.SetChatUnreadCount(chatID, unreadCount); err != nil {
+				logger.Warn("seen", "local unread save failed", "chat_id", chatID, "error", err)
+			} else {
+				c.notifyChatsUpdated()
+			}
+		}
 		logger.Info("seen", "nothing to mark seen", "chat_id", chatID)
 		return []byte("[]"), nil
 	}
@@ -71,7 +81,7 @@ func (c *BloomClient) MarkMessagesSeen(token *CancelToken, chatID int, messageID
 	localUnread, err := c.database.CountUnreadMessages(seen.ChatID, creds.UserID, seen.LastReadMessageID)
 	if err != nil {
 		logger.Warn("seen", "local unread recount failed", "chat_id", seen.ChatID, "error", err)
-	} else if localUnread > unreadCount {
+	} else {
 		unreadCount = localUnread
 	}
 

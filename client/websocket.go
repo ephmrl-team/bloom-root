@@ -672,7 +672,7 @@ func (c *BloomClient) handleMessageSeenEvent(messageSeenEvent *MessageSeenEvent)
 		localUnread, err := c.database.CountUnreadMessages(messageSeenEvent.ChatID, creds.UserID, messageSeenEvent.LastReadMessageID)
 		if err != nil {
 			logger.Warn("websocket", "message.seen unread recount failed", "chat_id", messageSeenEvent.ChatID, "error", err)
-		} else if localUnread > unreadCount {
+		} else {
 			unreadCount = localUnread
 		}
 
