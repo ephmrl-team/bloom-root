@@ -174,6 +174,16 @@ func (c *BloomClient) StopChatsSync() {
 	}
 }
 
+func (c *BloomClient) savePeerReadState(chatID int, state *domain.ChatReadState) {
+	if state == nil || state.LastReadMessageID <= 0 || state.LastReadAt == nil {
+		return
+	}
+
+	if err := c.database.AdvanceChatPeerReadState(chatID, state.LastReadMessageID, *state.LastReadAt); err != nil {
+		logger.Warn("chat", "peer read state save failed", "chat_id", chatID, "error", err)
+	}
+}
+
 func getChatOtherMember(chat *domain.Chat, memberID string) *domain.User {
 	if chat == nil || chat.Members == nil {
 		return nil
@@ -364,6 +374,10 @@ func (c *BloomClient) getChatsContext(ctx context.Context) (*[]ChatResponse, err
 	}
 
 	chatsSlice := *chats
+	for i := range chatsSlice {
+		c.savePeerReadState(chatsSlice[i].ID, chatsSlice[i].PeerReadState)
+	}
+
 	var result []ChatResponse
 	var ids []int
 	var members []domain.User
@@ -739,6 +753,8 @@ func (c *BloomClient) getChatContext(ctx context.Context, chatID int, userID str
 			logger.Warn("chat", "read state save failed", "chat_id", chatID, "error", err)
 		}
 	}
+
+	c.savePeerReadState(remoteChat.ID, remoteChat.PeerReadState)
 
 	if remoteChat.Members != nil {
 		if err := c.database.SaveUsers(*remoteChat.Members); err != nil {

@@ -47,6 +47,7 @@ type Chat struct {
 	EncryptedLastReadMessage *RawMessageWithReply `json:"last_read_message,omitempty"`
 	LastReadMessage          *Message
 	ReadState                *ChatReadState `json:"read_state,omitempty"`
+	PeerReadState            *ChatReadState `json:"peer_read_state,omitempty"`
 	UnreadCount              int            `json:"unread_count,omitempty"`
 }
 
