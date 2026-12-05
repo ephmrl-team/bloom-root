@@ -57,6 +57,11 @@ type ConnectionListener interface {
 	OnDisconnected()
 }
 
+type threadReachedState struct {
+	top    bool
+	bottom bool
+}
+
 type BloomClient struct {
 	wsURL           string
 	apiClient       *api.Client
@@ -104,6 +109,9 @@ type BloomClient struct {
 	activeChatMu sync.Mutex
 	presence     map[int]chatPresence
 	presenceMu   sync.RWMutex
+
+	threadReached   map[int]threadReachedState
+	threadReachedMu sync.Mutex
 
 	lastChatsHash    [32]byte
 	hasLastChatsHash bool
@@ -169,6 +177,7 @@ func NewClientWithOptions(baseURL, wsURL, storagePath string, encryptionKey []by
 		storagePath:     storagePath,
 		encryptionKey:   localKey,
 		presence:        make(map[int]chatPresence),
+		threadReached:   make(map[int]threadReachedState),
 		sendInflight:    make(map[string]*inflightSend),
 	}
 }

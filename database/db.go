@@ -85,6 +85,7 @@ func NewDatabase(encryptionKey []byte, storagePath string) (*Database, error) {
 	    chat_id INTEGER NOT NULL,
 	    author_id TEXT NOT NULL,
 	    reply_to INTEGER,
+	    thread_root_id INTEGER,
 	    nonce TEXT NOT NULL,
 	    content TEXT NOT NULL,
 		created_at DATETIME NOT NULL,
@@ -160,6 +161,41 @@ func NewDatabase(encryptionKey []byte, storagePath string) (*Database, error) {
 		}
 
 		logger.Info("database", "database schema migrated")
+	}
+
+	rows, err = db.Query(`
+		SELECT 1
+		FROM pragma_table_info('messages')
+		WHERE name = 'thread_root_id'
+	`)
+	if err != nil {
+		db.Close()
+		logger.Error("database", "database schema inspection failed", "error", err)
+		return nil, fmt.Errorf("failed to inspect messages schema: %w", err)
+	}
+	hasThreadRootID := rows.Next()
+	rows.Close()
+
+	if !hasThreadRootID {
+		if _, err := db.Exec(`
+			ALTER TABLE messages
+			ADD COLUMN thread_root_id INTEGER
+		`); err != nil {
+			db.Close()
+			logger.Error("database", "database schema migration failed", "error", err)
+			return nil, fmt.Errorf("failed to add thread_root_id: %w", err)
+		}
+
+		logger.Info("database", "database schema migrated")
+	}
+
+	if _, err := db.Exec(`
+		CREATE INDEX IF NOT EXISTS idx_messages_thread_root_id
+		    ON messages(thread_root_id)
+	`); err != nil {
+		db.Close()
+		logger.Error("database", "database schema migration failed", "error", err)
+		return nil, fmt.Errorf("failed to create thread_root_id index: %w", err)
 	}
 
 	logger.Success("database", "database opened")

@@ -10,6 +10,7 @@ import (
 	"github.com/ephmrl-team/bloom-root/logger"
 	messageManager "github.com/ephmrl-team/bloom-root/managers/message"
 	"github.com/ephmrl-team/bloom-root/mappers"
+	"github.com/slipe-fun/skid-v4/pkg/identity"
 )
 
 func (c *BloomClient) loadMessagesFromStorage(chatID, beforeID int) ([]domain.DecryptedMessageWithReply, error) {
@@ -29,40 +30,44 @@ func (c *BloomClient) loadMessagesFromStorage(chatID, beforeID int) ([]domain.De
 	return mappers.MapDomainMessagesToDecrypted(messagesFromStorage), nil
 }
 
-func (c *BloomClient) getChatMessages(ctx context.Context, chatID, messageID int, direction messageManager.Direction) ([]domain.Message, error) {
+func (c *BloomClient) getChatMessageContext(ctx context.Context, chatID int) (*domain.ChatWithKeys, *identity.User, *identity.User, error) {
 	creds, err := c.getCredentials()
 	if err != nil {
-		logger.Error("message", "messages load failed", "chat_id", chatID, "message_id", messageID, "error", err)
-		return nil, err
+		return nil, nil, nil, err
 	}
 
 	chat, err := c.getChatContext(ctx, chatID, creds.UserID)
 	if err != nil {
-		logger.Error("message", "chat load failed", "chat_id", chatID, "error", err)
-		return nil, err
+		return nil, nil, nil, err
 	}
 	if chat == nil {
-		logger.Warn("message", "chat not found", "chat_id", chatID)
-		return nil, fmt.Errorf("%w: chat %d not found", domain.ErrInvalidChat, chatID)
+		return nil, nil, nil, fmt.Errorf("%w: chat %d not found", domain.ErrInvalidChat, chatID)
 	}
 
 	recipient, err := getChatRecipient(&domain.Chat{
 		RawChat: chat.RawChat,
 	}, creds.UserID)
 	if err != nil {
-		logger.Warn("message", "chat recipient lookup failed", "chat_id", chatID, "user_id", creds.UserID, "error", err)
-		return nil, err
+		return nil, nil, nil, err
 	}
 
 	recipientIdentity, err := mappers.ConvertUserToIdentity(recipient)
 	if err != nil {
-		logger.Warn("message", "recipient identity failed", "chat_id", chatID, "user_id", recipient.ID, "error", err)
-		return nil, fmt.Errorf("%w: failed to build recipient identity: %w", domain.ErrInvalidUserIdentity, err)
+		return nil, nil, nil, fmt.Errorf("%w: failed to build recipient identity: %w", domain.ErrInvalidUserIdentity, err)
 	}
 
 	userIdentity, err := mappers.ConvertCredentialsToUser(creds)
 	if err != nil {
-		logger.Error("message", "user identity build failed", "chat_id", chatID, "user_id", creds.UserID, "error", err)
+		return nil, nil, nil, err
+	}
+
+	return chat, userIdentity, recipientIdentity, nil
+}
+
+func (c *BloomClient) getChatMessages(ctx context.Context, chatID, messageID int, direction messageManager.Direction) ([]domain.Message, error) {
+	chat, userIdentity, recipientIdentity, err := c.getChatMessageContext(ctx, chatID)
+	if err != nil {
+		logger.Error("message", "messages load failed", "chat_id", chatID, "message_id", messageID, "error", err)
 		return nil, err
 	}
 
@@ -421,6 +426,8 @@ func (c *BloomClient) sendMessageOnce(ctx context.Context, chatID int, replyToID
 			AuthorID:        message.ReplyToMessage.AuthorID,
 			Timestamp:       message.ReplyToMessage.Timestamp,
 			CreatedAt:       message.ReplyToMessage.CreatedAt,
+			ThreadRootID:    message.ReplyToMessage.ThreadRootID,
+			Thread:          message.ReplyToMessage.Thread,
 			ClientMessageID: message.ReplyToMessage.ClientMessageID,
 		}
 	}
@@ -435,6 +442,8 @@ func (c *BloomClient) sendMessageOnce(ctx context.Context, chatID int, replyToID
 			AuthorID:        userIdentity.ID,
 			Timestamp:       message.Timestamp,
 			CreatedAt:       message.CreatedAt,
+			ThreadRootID:    message.ThreadRootID,
+			Thread:          message.Thread,
 			ClientMessageID: clientMessageID,
 		},
 		ReplyTo: replyTo,
@@ -673,6 +682,182 @@ func (c *BloomClient) SyncMessagesJSON(token *CancelToken, chatID, afterID int) 
 		messages = []domain.DecryptedMessageWithReply{}
 	}
 	return json.Marshal(messages)
+}
+
+func (c *BloomClient) LoadThreadMessages(token *CancelToken, chatID, messageID, beforeID, afterID, count int) ([]byte, error) {
+	ctx := token.context()
+	if count <= 0 {
+		count = 20
+	}
+
+	chat, userIdentity, recipientIdentity, err := c.getChatMessageContext(ctx, chatID)
+	if err != nil {
+		logger.Error("message", "thread messages load failed", "chat_id", chatID, "message_id", messageID, "error", err)
+		return nil, err
+	}
+
+	rootID, err := c.database.GetMessageThreadRootID(messageID)
+	if err != nil {
+		logger.Error("message", "thread root load failed", "chat_id", chatID, "message_id", messageID, "error", err)
+		return nil, err
+	}
+
+	if rootID <= 0 {
+		page, err := c.loadThreadMessagesFromServer(ctx, chatID, messageID, 0, 0, count, chat, userIdentity, recipientIdentity)
+		if err != nil {
+			logger.Error("message", "thread messages load failed", "chat_id", chatID, "message_id", messageID, "error", err)
+			return nil, err
+		}
+		if len(page.Messages) == 0 {
+			return json.Marshal([]domain.DecryptedMessageWithReply{})
+		}
+		rootID = page.Messages[0].ID
+		c.updateThreadReached(rootID, 0, 0, page.HasBefore, page.HasAfter)
+	}
+
+	messages, err := c.database.GetThreadMessages(rootID, beforeID, afterID, count)
+	if err != nil {
+		logger.Error("message", "thread messages load failed", "chat_id", chatID, "message_id", messageID, "error", err)
+		return nil, err
+	}
+
+	topReached, bottomReached := c.getThreadReached(rootID)
+	needFetch := len(messages) < count
+	if beforeID > 0 {
+		needFetch = needFetch && !topReached
+	} else if afterID > 0 {
+		needFetch = needFetch && !bottomReached
+	} else {
+		needFetch = needFetch && (!topReached || !bottomReached)
+	}
+
+	if len(messages) == 0 && beforeID <= 0 && afterID <= 0 {
+		needFetch = true
+	}
+
+	if needFetch {
+		page, err := c.loadThreadMessagesFromServer(ctx, chatID, messageID, beforeID, afterID, count, chat, userIdentity, recipientIdentity)
+		if err != nil {
+			logger.Error("message", "thread messages load failed", "chat_id", chatID, "message_id", messageID, "error", err)
+			return nil, err
+		}
+		c.updateThreadReached(rootID, beforeID, afterID, page.HasBefore, page.HasAfter)
+
+		messages, err = c.database.GetThreadMessages(rootID, beforeID, afterID, count)
+		if err != nil {
+			logger.Error("message", "thread messages load failed", "chat_id", chatID, "message_id", messageID, "error", err)
+			return nil, err
+		}
+	}
+
+	if beforeID <= 0 && afterID <= 0 {
+		hasRoot := false
+		for i := range messages {
+			if messages[i].ID == rootID {
+				hasRoot = true
+				break
+			}
+		}
+
+		if !hasRoot {
+			root, err := c.database.GetMessage(rootID)
+			if err != nil {
+				logger.Error("message", "thread root load failed", "chat_id", chatID, "message_id", rootID, "error", err)
+				return nil, err
+			}
+			if root != nil {
+				messages = append(messages, *root)
+			}
+		}
+	}
+
+	sort.SliceStable(messages, func(i, j int) bool {
+		return messages[i].ID < messages[j].ID
+	})
+
+	decrypted := mappers.MapDomainMessagesToDecrypted(messages)
+	c.applyPeerSeen(chatID, decrypted)
+
+	if decrypted == nil {
+		decrypted = []domain.DecryptedMessageWithReply{}
+	}
+
+	threadJSON, err := json.Marshal(decrypted)
+	if err != nil {
+		logger.Error("message", "thread messages marshal failed", "chat_id", chatID, "message_id", messageID, "error", err)
+		return nil, err
+	}
+
+	logger.Success("message", "thread messages loaded", "chat_id", chatID, "message_id", messageID, "count", len(decrypted))
+
+	return threadJSON, nil
+}
+
+func (c *BloomClient) getThreadReached(rootID int) (bool, bool) {
+	c.threadReachedMu.Lock()
+	defer c.threadReachedMu.Unlock()
+
+	state := c.threadReached[rootID]
+	return state.top, state.bottom
+}
+
+func (c *BloomClient) updateThreadReached(rootID, beforeID, afterID int, hasBefore, hasAfter bool) {
+	c.threadReachedMu.Lock()
+	defer c.threadReachedMu.Unlock()
+
+	if c.threadReached == nil {
+		c.threadReached = make(map[int]threadReachedState)
+	}
+
+	state := c.threadReached[rootID]
+	switch {
+	case beforeID > 0:
+		state.top = !hasBefore
+	case afterID > 0:
+		state.bottom = !hasAfter
+	default:
+		state.top = !hasBefore
+		state.bottom = !hasAfter
+	}
+	c.threadReached[rootID] = state
+}
+
+func (c *BloomClient) loadThreadMessagesFromServer(
+	ctx context.Context,
+	chatID int,
+	messageID int,
+	beforeID int,
+	afterID int,
+	count int,
+	chat *domain.ChatWithKeys,
+	userIdentity *identity.User,
+	recipientIdentity *identity.User,
+) (*messageManager.ThreadPage, error) {
+	page, err := c.messageManager.GetThreadMessages(
+		ctx,
+		chatID,
+		messageID,
+		beforeID,
+		afterID,
+		count,
+		chat.ChatKey,
+		chat.SyncKey,
+		userIdentity,
+		recipientIdentity,
+	)
+	if err != nil {
+		return nil, err
+	}
+
+	if len(page.Messages) == 0 {
+		return page, nil
+	}
+
+	if err := c.database.SaveMessages(page.Messages); err != nil {
+		return nil, err
+	}
+
+	return page, nil
 }
 
 func (c *BloomClient) RegisterMessagesListener(listener MessagesListener) {

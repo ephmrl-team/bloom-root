@@ -55,6 +55,8 @@ func MapDomainMessageToDecrypted(msg *domain.Message) domain.DecryptedMessageWit
 			AuthorID:        msg.AuthorID,
 			Timestamp:       timestamp,
 			CreatedAt:       createdAt,
+			ThreadRootID:    msg.ThreadRootID,
+			Thread:          msg.Thread,
 			ClientMessageID: msg.ClientMessageID,
 		},
 	}
@@ -76,6 +78,8 @@ func MapDomainMessageToDecrypted(msg *domain.Message) domain.DecryptedMessageWit
 			AuthorID:        msg.ReplyToMessage.AuthorID,
 			Timestamp:       replyTimestamp,
 			CreatedAt:       replyCreatedAt,
+			ThreadRootID:    msg.ReplyToMessage.ThreadRootID,
+			Thread:          msg.ReplyToMessage.Thread,
 			ClientMessageID: msg.ReplyToMessage.ClientMessageID,
 		}
 	}

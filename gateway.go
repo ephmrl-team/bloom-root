@@ -401,6 +401,20 @@ func LoadMessages(chatID C.int, beforeID C.int) *C.char {
 	return C.CString(string(resJSON))
 }
 
+//export LoadThreadMessages
+func LoadThreadMessages(chatID C.int, messageID C.int, beforeID C.int, afterID C.int, count C.int) *C.char {
+	if globalClient == nil {
+		return notInitializedJSON()
+	}
+
+	res, err := globalClient.LoadThreadMessages(nil, int(chatID), int(messageID), int(beforeID), int(afterID), int(count))
+	if err != nil {
+		return makeErrorJSON(err)
+	}
+
+	return C.CString(string(res))
+}
+
 //export StartExchangeSession
 func StartExchangeSession(exchangeType *C.char) *C.char {
 	if globalClient == nil {

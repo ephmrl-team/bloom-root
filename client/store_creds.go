@@ -219,6 +219,10 @@ func (c *BloomClient) ClearCredentials() {
 	c.stopWebSocket()
 	c.StopChatsSync()
 
+	c.threadReachedMu.Lock()
+	c.threadReached = make(map[int]threadReachedState)
+	c.threadReachedMu.Unlock()
+
 	var clearErrs []error
 
 	c.sessionMu.Lock()

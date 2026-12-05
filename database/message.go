@@ -23,6 +23,27 @@ func messageCreatedAt(message *domain.Message) time.Time {
 	return time.Now().UTC()
 }
 
+func rawMessageThreadRootID(message *domain.RawMessageWithReply) *int {
+	if message == nil {
+		return nil
+	}
+	if message.ThreadRootID != nil {
+		return message.ThreadRootID
+	}
+	if message.Thread != nil {
+		rootID := message.Thread.RootID
+		return &rootID
+	}
+	return nil
+}
+
+func messageThreadRootID(message *domain.Message) *int {
+	if message == nil {
+		return nil
+	}
+	return rawMessageThreadRootID(&message.RawMessageWithReply)
+}
+
 func saveMessageTx(tx *sql.Tx, message *domain.Message) error {
 	if message.ReplyToMessage != nil {
 		message.ReplyToMessage.ChatID = message.ChatID
@@ -34,6 +55,8 @@ func saveMessageTx(tx *sql.Tx, message *domain.Message) error {
 			).UTC()
 		}
 
+		replyThreadRootID := rawMessageThreadRootID(&message.ReplyToMessage.RawMessageWithReply)
+
 		_, err := tx.Exec(`
 			INSERT INTO messages (
 				id,
@@ -41,14 +64,16 @@ func saveMessageTx(tx *sql.Tx, message *domain.Message) error {
 				author_id,
 				created_at,
 				reply_to,
+				thread_root_id,
 				nonce,
 				content
 			)
-			VALUES (?, ?, ?, ?, ?, ?, ?)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?)
 			ON CONFLICT(id) DO UPDATE SET
 				chat_id = excluded.chat_id,
 				author_id = excluded.author_id,
 				reply_to = excluded.reply_to,
+				thread_root_id = COALESCE(excluded.thread_root_id, messages.thread_root_id),
 				nonce = excluded.nonce,
 				content = excluded.content;
 		`,
@@ -57,6 +82,7 @@ func saveMessageTx(tx *sql.Tx, message *domain.Message) error {
 			message.ReplyToMessage.AuthorID,
 			replyCreatedAt,
 			message.ReplyToMessage.ReplyTo,
+			replyThreadRootID,
 			message.ReplyToMessage.Nonce,
 			message.ReplyToMessage.Content,
 		)
@@ -66,6 +92,7 @@ func saveMessageTx(tx *sql.Tx, message *domain.Message) error {
 	}
 
 	createdAt := messageCreatedAt(message)
+	threadRootID := messageThreadRootID(message)
 
 	_, err := tx.Exec(`
 		INSERT INTO messages (
@@ -74,14 +101,16 @@ func saveMessageTx(tx *sql.Tx, message *domain.Message) error {
 			author_id,
 			created_at,
 			reply_to,
+			thread_root_id,
 			nonce,
 			content
 		)
-		VALUES (?, ?, ?, ?, ?, ?, ?)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?)
 		ON CONFLICT(id) DO UPDATE SET
 			chat_id = excluded.chat_id,
 			author_id = excluded.author_id,
 			reply_to = excluded.reply_to,
+			thread_root_id = COALESCE(excluded.thread_root_id, messages.thread_root_id),
 			nonce = excluded.nonce,
 			content = excluded.content;
 	`,
@@ -90,11 +119,15 @@ func saveMessageTx(tx *sql.Tx, message *domain.Message) error {
 		message.AuthorID,
 		createdAt,
 		message.ReplyTo,
+		threadRootID,
 		message.Nonce,
 		message.Content,
 	)
+	if err != nil {
+		return err
+	}
 
-	return err
+	return nil
 }
 
 func (d *Database) SaveMessage(message *domain.Message) error {
@@ -174,6 +207,7 @@ func (d *Database) GetMessage(messageID int) (*domain.Message, error) {
 			author_id,
 			created_at,
 			reply_to,
+			thread_root_id,
 			nonce,
 			content
 		FROM messages
@@ -188,6 +222,7 @@ func (d *Database) GetMessage(messageID int) (*domain.Message, error) {
 		&msg.AuthorID,
 		&msg.CreatedAt,
 		&msg.ReplyTo,
+		&msg.ThreadRootID,
 		&msg.Nonce,
 		&msg.Content,
 	)
@@ -222,6 +257,7 @@ func (d *Database) GetMessages(chatID, beforeID, limit int) ([]domain.Message, e
 				author_id,
 				created_at,
 				reply_to,
+				thread_root_id,
 				nonce,
 				content
 			FROM messages
@@ -239,6 +275,7 @@ func (d *Database) GetMessages(chatID, beforeID, limit int) ([]domain.Message, e
 				author_id,
 				created_at,
 				reply_to,
+				thread_root_id,
 				nonce,
 				content
 			FROM messages
@@ -267,6 +304,7 @@ func (d *Database) GetMessages(chatID, beforeID, limit int) ([]domain.Message, e
 			&msg.AuthorID,
 			&msg.CreatedAt,
 			&msg.ReplyTo,
+			&msg.ThreadRootID,
 			&msg.Nonce,
 			&msg.Content,
 		)
@@ -299,6 +337,105 @@ func (d *Database) GetMessages(chatID, beforeID, limit int) ([]domain.Message, e
 	return messages, nil
 }
 
+func (d *Database) GetMessageThreadRootID(messageID int) (int, error) {
+	var rootID *int
+
+	err := d.db.QueryRow(`
+		SELECT thread_root_id
+		FROM messages
+		WHERE id = ?
+	`, messageID).Scan(&rootID)
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return 0, nil
+		}
+		logger.Error("database", "message thread root load failed", "message_id", messageID, "error", err)
+		return 0, err
+	}
+
+	if rootID == nil {
+		return 0, nil
+	}
+
+	return *rootID, nil
+}
+
+func (d *Database) GetThreadMessages(rootID, beforeID, afterID, limit int) ([]domain.Message, error) {
+	where := "id = ? OR thread_root_id = ?"
+	order := "id DESC"
+	args := []any{rootID, rootID}
+
+	if beforeID > 0 {
+		where = "thread_root_id = ? AND id > ? AND id < ?"
+		args = []any{rootID, rootID, beforeID}
+	} else if afterID > 0 {
+		where = "thread_root_id = ? AND id > ?"
+		order = "id ASC"
+		args = []any{rootID, afterID}
+	}
+
+	args = append(args, limit)
+
+	query := fmt.Sprintf(`
+		SELECT
+			id,
+			chat_id,
+			author_id,
+			created_at,
+			reply_to,
+			thread_root_id,
+			nonce,
+			content
+		FROM messages
+		WHERE %s
+		ORDER BY %s
+		LIMIT ?
+	`, where, order)
+
+	rows, err := d.db.Query(query, args...)
+	if err != nil {
+		logger.Error("database", "thread messages load failed", "root_id", rootID, "before_id", beforeID, "after_id", afterID, "error", err)
+		return nil, err
+	}
+	defer rows.Close()
+
+	var messages []domain.Message
+
+	for rows.Next() {
+		var msg domain.Message
+
+		err := rows.Scan(
+			&msg.ID,
+			&msg.ChatID,
+			&msg.AuthorID,
+			&msg.CreatedAt,
+			&msg.ReplyTo,
+			&msg.ThreadRootID,
+			&msg.Nonce,
+			&msg.Content,
+		)
+		if err != nil {
+			logger.Error("database", "thread message scan failed", "root_id", rootID, "error", err)
+			return nil, err
+		}
+
+		msg.CreatedAt = msg.CreatedAt.UTC()
+		messages = append(messages, msg)
+	}
+
+	if err := rows.Err(); err != nil {
+		logger.Error("database", "thread messages read failed", "root_id", rootID, "error", err)
+		return nil, err
+	}
+
+	if err := d.populateReplies(messages); err != nil {
+		logger.Error("database", "thread message replies load failed", "root_id", rootID, "error", err)
+		return nil, err
+	}
+
+	return messages, nil
+}
+
 func (d *Database) GetChatLastMessage(chatID int) (*domain.Message, error) {
 	row := d.db.QueryRow(`
 		SELECT
@@ -307,6 +444,7 @@ func (d *Database) GetChatLastMessage(chatID int) (*domain.Message, error) {
 			author_id,
 			created_at,
 			reply_to,
+			thread_root_id,
 			nonce,
 			content
 		FROM messages
@@ -323,6 +461,7 @@ func (d *Database) GetChatLastMessage(chatID int) (*domain.Message, error) {
 		&msg.AuthorID,
 		&msg.CreatedAt,
 		&msg.ReplyTo,
+		&msg.ThreadRootID,
 		&msg.Nonce,
 		&msg.Content,
 	)
@@ -390,6 +529,7 @@ func (d *Database) GetChatsLastMessages(chatIDs []int) (map[int]*domain.Message,
 				author_id,
 				created_at,
 				reply_to,
+				thread_root_id,
 				nonce,
 				content,
 				ROW_NUMBER() OVER (
@@ -405,6 +545,7 @@ func (d *Database) GetChatsLastMessages(chatIDs []int) (map[int]*domain.Message,
 			author_id,
 			created_at,
 			reply_to,
+			thread_root_id,
 			nonce,
 			content
 		FROM ranked_messages
@@ -429,6 +570,7 @@ func (d *Database) GetChatsLastMessages(chatIDs []int) (map[int]*domain.Message,
 			&msg.AuthorID,
 			&msg.CreatedAt,
 			&msg.ReplyTo,
+			&msg.ThreadRootID,
 			&msg.Nonce,
 			&msg.Content,
 		)
@@ -464,6 +606,7 @@ func (d *Database) GetChatLastReadMessage(chatID int, userID string) (*domain.Me
 			m.author_id,
 			m.created_at,
 			m.reply_to,
+			m.thread_root_id,
 			m.nonce,
 			m.content
 		FROM messages m
@@ -484,6 +627,7 @@ func (d *Database) GetChatLastReadMessage(chatID int, userID string) (*domain.Me
 		&msg.AuthorID,
 		&msg.CreatedAt,
 		&msg.ReplyTo,
+		&msg.ThreadRootID,
 		&msg.Nonce,
 		&msg.Content,
 	)
@@ -530,6 +674,7 @@ func (d *Database) GetChatsLastReadMessages(chatIDs []int, userID string) (map[i
 				m.author_id,
 				m.created_at,
 				m.reply_to,
+				m.thread_root_id,
 				m.nonce,
 				m.content,
 				ROW_NUMBER() OVER (
@@ -549,6 +694,7 @@ func (d *Database) GetChatsLastReadMessages(chatIDs []int, userID string) (map[i
 			author_id,
 			created_at,
 			reply_to,
+			thread_root_id,
 			nonce,
 			content
 		FROM ranked_messages
@@ -573,6 +719,7 @@ func (d *Database) GetChatsLastReadMessages(chatIDs []int, userID string) (map[i
 			&msg.AuthorID,
 			&msg.CreatedAt,
 			&msg.ReplyTo,
+			&msg.ThreadRootID,
 			&msg.Nonce,
 			&msg.Content,
 		)
@@ -634,6 +781,7 @@ func (d *Database) populateReplies(messages []domain.Message) error {
 			author_id,
 			created_at,
 			reply_to,
+			thread_root_id,
 			nonce,
 			content
 		FROM messages
@@ -656,6 +804,7 @@ func (d *Database) populateReplies(messages []domain.Message) error {
 			&reply.AuthorID,
 			&reply.CreatedAt,
 			&reply.ReplyTo,
+			&reply.ThreadRootID,
 			&reply.Nonce,
 			&reply.Content,
 		)

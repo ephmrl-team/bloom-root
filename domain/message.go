@@ -7,6 +7,12 @@ import (
 	"github.com/slipe-fun/skid-v4/pkg/messages"
 )
 
+type ThreadInfo struct {
+	RootID      int `json:"root_id"`
+	ReplyCount  int `json:"reply_count"`
+	LastReplyID int `json:"last_reply_id"`
+}
+
 type RawMessage struct {
 	ID              int    `json:"id"`
 	Version         string `json:"version"`
@@ -15,6 +21,7 @@ type RawMessage struct {
 	Salt            string `json:"salt"`
 	ChatID          int    `json:"chat_id"`
 	ReplyTo         *int   `json:"reply_to,omitempty"`
+	ThreadRootID    *int   `json:"thread_root_id,omitempty"`
 	ClientMessageID string `json:"client_message_id,omitempty"`
 }
 
@@ -27,6 +34,7 @@ func (r *RawMessage) UnmarshalJSON(data []byte) error {
 		Salt            string          `json:"salt"`
 		ChatID          int             `json:"chat_id"`
 		ReplyTo         json.RawMessage `json:"reply_to,omitempty"`
+		ThreadRootID    *int            `json:"thread_root_id,omitempty"`
 		ClientMessageID string          `json:"client_message_id,omitempty"`
 	}
 
@@ -41,6 +49,7 @@ func (r *RawMessage) UnmarshalJSON(data []byte) error {
 	r.Nonce = raw.Nonce
 	r.Salt = raw.Salt
 	r.ChatID = raw.ChatID
+	r.ThreadRootID = raw.ThreadRootID
 	r.ClientMessageID = raw.ClientMessageID
 
 	if len(raw.ReplyTo) > 0 && string(raw.ReplyTo) != "null" {
@@ -63,6 +72,7 @@ func (r *RawMessage) UnmarshalJSON(data []byte) error {
 type RawMessageWithReply struct {
 	RawMessage
 	ReplyToMessage *RawMessage `json:"reply_to_message,omitempty"`
+	Thread         *ThreadInfo `json:"thread,omitempty"`
 }
 
 func (r *RawMessageWithReply) UnmarshalJSON(data []byte) error {
@@ -74,6 +84,8 @@ func (r *RawMessageWithReply) UnmarshalJSON(data []byte) error {
 		Salt            string          `json:"salt"`
 		ChatID          int             `json:"chat_id"`
 		ReplyTo         json.RawMessage `json:"reply_to,omitempty"`
+		ThreadRootID    *int            `json:"thread_root_id,omitempty"`
+		Thread          *ThreadInfo     `json:"thread,omitempty"`
 		ClientMessageID string          `json:"client_message_id,omitempty"`
 	}
 
@@ -88,6 +100,8 @@ func (r *RawMessageWithReply) UnmarshalJSON(data []byte) error {
 	r.Nonce = raw.Nonce
 	r.Salt = raw.Salt
 	r.ChatID = raw.ChatID
+	r.ThreadRootID = raw.ThreadRootID
+	r.Thread = raw.Thread
 	r.ClientMessageID = raw.ClientMessageID
 
 	if len(raw.ReplyTo) > 0 && string(raw.ReplyTo) != "null" {
@@ -136,19 +150,28 @@ type PendingSend struct {
 }
 
 type DecryptedMessage struct {
-	ID              int       `json:"id"`
-	ChatID          int       `json:"chat_id"`
-	Content         string    `json:"content"`
-	AuthorID        string    `json:"author_id"`
-	Timestamp       int64     `json:"timestamp"`
-	CreatedAt       time.Time `json:"created_at"`
-	ClientMessageID string    `json:"client_message_id,omitempty"`
+	ID              int         `json:"id"`
+	ChatID          int         `json:"chat_id"`
+	Content         string      `json:"content"`
+	AuthorID        string      `json:"author_id"`
+	Timestamp       int64       `json:"timestamp"`
+	CreatedAt       time.Time   `json:"created_at"`
+	ThreadRootID    *int        `json:"thread_root_id,omitempty"`
+	Thread          *ThreadInfo `json:"thread,omitempty"`
+	ClientMessageID string      `json:"client_message_id,omitempty"`
 }
 
 type DecryptedMessageWithReply struct {
 	DecryptedMessage
 	ReplyTo *DecryptedMessage `json:"reply_to,omitempty"`
 	SeenAt  *time.Time        `json:"seen_at,omitempty"`
+}
+
+type RawThreadMessages struct {
+	Root      *RawMessageWithReply   `json:"root"`
+	Replies   []*RawMessageWithReply `json:"replies"`
+	HasBefore bool                   `json:"has_before"`
+	HasAfter  bool                   `json:"has_after"`
 }
 
 type MarkMessagesSeenRequest struct {

@@ -47,42 +47,127 @@ func (m *MessageManager) GetMessages(
 
 	var result []domain.Message
 	for i := range *messages {
-		msg := &(*messages)[i]
-
-		decryptedMessage, err := m.DecryptMessage(msg, encryptionKey, syncKey, userIdentity, recipientIdentity)
+		message, err := m.decryptMessageWithReply(
+			&(*messages)[i],
+			encryptionKey,
+			syncKey,
+			userIdentity,
+			recipientIdentity,
+		)
 		if err != nil {
 			return nil, err
 		}
-		if decryptedMessage == nil {
-			return nil, errors.New("decrypted message is nil")
-		}
 
-		var replyToMessage *domain.MessageWithDecryptedData
-		if msg.ReplyToMessage != nil {
-			decryptedReply, err := m.DecryptMessage(&domain.RawMessageWithReply{
-				RawMessage: *msg.ReplyToMessage,
-			}, encryptionKey, syncKey, userIdentity, recipientIdentity)
-			if err != nil || decryptedReply == nil {
-				msg.ReplyTo = nil
-				msg.ReplyToMessage = nil
-			} else {
-				replyToMessage = &domain.MessageWithDecryptedData{
-					RawMessageWithReply: domain.RawMessageWithReply{
-						RawMessage: *msg.ReplyToMessage,
-					},
-					Message: *decryptedReply,
-				}
-			}
-		}
-
-		result = append(result, domain.Message{
-			MessageWithDecryptedData: domain.MessageWithDecryptedData{
-				RawMessageWithReply: *msg,
-				Message:             *decryptedMessage,
-			},
-			ReplyToMessage: replyToMessage,
-		})
+		result = append(result, *message)
 	}
 
 	return result, nil
+}
+
+type ThreadPage struct {
+	Messages  []domain.Message
+	HasBefore bool
+	HasAfter  bool
+}
+
+func (m *MessageManager) GetThreadMessages(
+	ctx context.Context,
+	chatID int,
+	messageID int,
+	beforeID int,
+	afterID int,
+	count int,
+	encryptionKey []byte,
+	syncKey []byte,
+	userIdentity *identity.User,
+	recipientIdentity *identity.User,
+) (*ThreadPage, error) {
+	thread, err := m.messageClient.GetThreadMessages(ctx, chatID, messageID, beforeID, afterID, count)
+	if err != nil {
+		return nil, err
+	}
+
+	if thread == nil {
+		return &ThreadPage{Messages: []domain.Message{}}, nil
+	}
+
+	result := &ThreadPage{
+		Messages:  make([]domain.Message, 0, len(thread.Replies)+1),
+		HasBefore: thread.HasBefore,
+		HasAfter:  thread.HasAfter,
+	}
+
+	if thread.Root != nil {
+		root, err := m.decryptMessageWithReply(
+			thread.Root,
+			encryptionKey,
+			syncKey,
+			userIdentity,
+			recipientIdentity,
+		)
+		if err != nil {
+			return nil, err
+		}
+
+		result.Messages = append(result.Messages, *root)
+	}
+
+	for i := range thread.Replies {
+		reply, err := m.decryptMessageWithReply(
+			thread.Replies[i],
+			encryptionKey,
+			syncKey,
+			userIdentity,
+			recipientIdentity,
+		)
+		if err != nil {
+			return nil, err
+		}
+
+		result.Messages = append(result.Messages, *reply)
+	}
+
+	return result, nil
+}
+
+func (m *MessageManager) decryptMessageWithReply(
+	msg *domain.RawMessageWithReply,
+	encryptionKey []byte,
+	syncKey []byte,
+	userIdentity *identity.User,
+	recipientIdentity *identity.User,
+) (*domain.Message, error) {
+	decryptedMessage, err := m.DecryptMessage(msg, encryptionKey, syncKey, userIdentity, recipientIdentity)
+	if err != nil {
+		return nil, err
+	}
+	if decryptedMessage == nil {
+		return nil, errors.New("decrypted message is nil")
+	}
+
+	var replyToMessage *domain.MessageWithDecryptedData
+	if msg.ReplyToMessage != nil {
+		decryptedReply, err := m.DecryptMessage(&domain.RawMessageWithReply{
+			RawMessage: *msg.ReplyToMessage,
+		}, encryptionKey, syncKey, userIdentity, recipientIdentity)
+		if err != nil || decryptedReply == nil {
+			msg.ReplyTo = nil
+			msg.ReplyToMessage = nil
+		} else {
+			replyToMessage = &domain.MessageWithDecryptedData{
+				RawMessageWithReply: domain.RawMessageWithReply{
+					RawMessage: *msg.ReplyToMessage,
+				},
+				Message: *decryptedReply,
+			}
+		}
+	}
+
+	return &domain.Message{
+		MessageWithDecryptedData: domain.MessageWithDecryptedData{
+			RawMessageWithReply: *msg,
+			Message:             *decryptedMessage,
+		},
+		ReplyToMessage: replyToMessage,
+	}, nil
 }
