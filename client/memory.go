@@ -3,6 +3,7 @@ package client
 import (
 	"encoding/json"
 	"runtime"
+	"runtime/debug"
 )
 
 type memoryUsage struct {
@@ -19,6 +20,10 @@ type memoryUsage struct {
 	GCSys        uint64 `json:"gcSys"`
 	OtherSys     uint64 `json:"otherSys"`
 	Sys          uint64 `json:"sys"`
+}
+
+func (c *BloomClient) FreeMemory() {
+	debug.FreeOSMemory()
 }
 
 func (c *BloomClient) MemoryUsageJSON() ([]byte, error) {

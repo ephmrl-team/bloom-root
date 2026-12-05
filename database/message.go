@@ -447,11 +447,6 @@ func (d *Database) GetChatsLastMessages(chatIDs []int) (map[int]*domain.Message,
 		return nil, err
 	}
 
-	if err := d.populateReplies(messages); err != nil {
-		logger.Error("database", "last messages replies load failed", "chat_count", len(chatIDs), "error", err)
-		return nil, err
-	}
-
 	for i := range messages {
 		result[messages[i].ChatID] = &messages[i]
 	}

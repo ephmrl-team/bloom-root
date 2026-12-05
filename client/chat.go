@@ -141,6 +141,7 @@ func (c *BloomClient) StartChatsSync() {
 		defer c.recoverBackground("chats-sync")
 
 		c.syncRemoteChats(ctx)
+		c.FreeMemory()
 
 		ticker := time.NewTicker(30 * time.Second)
 		defer ticker.Stop()
@@ -171,6 +172,7 @@ func (c *BloomClient) StopChatsSync() {
 		logger.Info("chat", "chats sync stopping")
 		<-done
 		logger.Info("chat", "chats sync stopped")
+		c.FreeMemory()
 	}
 }
 

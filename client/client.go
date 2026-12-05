@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime/debug"
 	"sync"
 	"time"
 
@@ -134,6 +135,9 @@ func NewClient(baseURL, wsURL, storagePath string, encryptionKey []byte) *BloomC
 }
 
 func NewClientWithOptions(baseURL, wsURL, storagePath string, encryptionKey []byte, opts ...Option) *BloomClient {
+	debug.SetGCPercent(50)
+	debug.SetMemoryLimit(16 << 20)
+
 	options := clientOptions{
 		dialContext: newDialContext(),
 	}

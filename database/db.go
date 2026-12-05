@@ -40,8 +40,10 @@ func NewDatabase(encryptionKey []byte, storagePath string) (*Database, error) {
 
 	db, err := crypto.Open(
 		sqlite.Config{
-			Path:    dbPath,
-			Pragmas: sqlite.RecommendedPragmas(),
+			Path:         dbPath,
+			Pragmas:      sqlite.RecommendedPragmas(),
+			MaxOpenConns: 1,
+			MaxIdleConns: 1,
 		},
 		crypto.Options{
 			Key: encryptionKey,
