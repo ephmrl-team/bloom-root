@@ -270,33 +270,28 @@ func (c *BloomClient) loadMessagesAuto(ctx context.Context, chatID, beforeID int
 		return nil, err
 	}
 
-	if len(localMessages) > 0 {
-		oldestContiguousID, err := c.database.GetChatOldestContiguousID(chatID)
-		if err != nil {
-			return nil, err
-		}
-		newestContiguousID, err := c.database.GetChatNewestContiguousID(chatID)
-		if err != nil {
-			return nil, err
-		}
+	logger.Info("message", "auto messages load", "chat_id", chatID, "before_id", beforeID, "local_count", len(localMessages))
 
-		if oldestContiguousID > 0 &&
-			newestContiguousID >= oldestContiguousID &&
-			beforeID <= newestContiguousID &&
-			localMessages[0].ID >= oldestContiguousID &&
-			len(localMessages) == 20 {
-			return localMessages, nil
-		}
+	if len(localMessages) == 20 {
+		logger.Success("message", "messages loaded from cache", "chat_id", chatID, "before_id", beforeID, "count", len(localMessages))
+		return localMessages, nil
 	}
 
 	messages, err := c.loadMessagesFromServer(ctx, chatID, beforeID)
 	if err != nil {
+		if len(localMessages) > 0 {
+			logger.Warn("message", "server messages load failed, using local cache", "chat_id", chatID, "before_id", beforeID, "count", len(localMessages), "error", err)
+			return localMessages, nil
+		}
 		return nil, err
 	}
 
 	if len(messages) == 0 {
+		logger.Info("message", "no server messages, using local cache", "chat_id", chatID, "before_id", beforeID, "count", len(localMessages))
 		return localMessages, nil
 	}
+
+	logger.Success("message", "messages loaded from server", "chat_id", chatID, "before_id", beforeID, "count", len(messages))
 
 	return messages, nil
 }
