@@ -15,6 +15,7 @@ import (
 	chatClient "github.com/ephmrl-team/bloom-root/api/chat"
 	exchangeClient "github.com/ephmrl-team/bloom-root/api/exchange"
 	messageClient "github.com/ephmrl-team/bloom-root/api/message"
+	pushClient "github.com/ephmrl-team/bloom-root/api/push"
 	userClient "github.com/ephmrl-team/bloom-root/api/user"
 	"github.com/ephmrl-team/bloom-root/database"
 	"github.com/ephmrl-team/bloom-root/domain"
@@ -71,6 +72,7 @@ type BloomClient struct {
 	userManager     *userManager.UserManager
 	chatManager     *chatManager.ChatManager
 	messageManager  *messageManager.MessageManager
+	pushClient      *pushClient.PushClient
 	credentials     *domain.SavedCredentials
 	credentialsMu   sync.RWMutex
 	database        *database.Database
@@ -161,6 +163,7 @@ func NewClientWithOptions(baseURL, wsURL, storagePath string, encryptionKey []by
 	uc := userClient.NewUserClient(c)
 	cc := chatClient.NewChatClient(c)
 	mc := messageClient.NewMessageClient(c)
+	pc := pushClient.NewPushClient(c)
 
 	localKey := make([]byte, len(encryptionKey))
 	copy(localKey, encryptionKey)
@@ -174,6 +177,7 @@ func NewClientWithOptions(baseURL, wsURL, storagePath string, encryptionKey []by
 		userManager:     userManager.NewUserManager(uc),
 		chatManager:     chatManager.NewChatManager(cc),
 		messageManager:  messageManager.NewMessageManager(mc),
+		pushClient:      pc,
 		storagePath:     storagePath,
 		encryptionKey:   localKey,
 		presence:        make(map[int]chatPresence),

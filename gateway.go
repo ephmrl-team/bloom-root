@@ -452,6 +452,30 @@ func CancelExchange() {
 	}
 }
 
+//export RegisterPushToken
+func RegisterPushToken(tokenValue, environment *C.char) *C.char {
+	if globalClient == nil {
+		return notInitializedJSON()
+	}
+	res, err := globalClient.RegisterPushToken(nil, C.GoString(tokenValue), C.GoString(environment))
+	if err != nil {
+		return makeErrorJSON(err)
+	}
+	return C.CString(string(res))
+}
+
+//export UnregisterPushToken
+func UnregisterPushToken(tokenValue *C.char) *C.char {
+	if globalClient == nil {
+		return notInitializedJSON()
+	}
+	res, err := globalClient.UnregisterPushToken(nil, C.GoString(tokenValue))
+	if err != nil {
+		return makeErrorJSON(err)
+	}
+	return C.CString(string(res))
+}
+
 type cgoChatsListener struct {
 	callback C.chats_callback_t
 }
