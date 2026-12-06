@@ -2,6 +2,7 @@ package client
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -233,6 +234,14 @@ func (c *BloomClient) Initialize() error {
 
 	c.database = db
 	c.SetToken(creds.Token)
+
+	var user domain.User
+	if err := json.Unmarshal(creds.UserJSON, &user); err != nil {
+		logger.Warn("client", "saved user decode failed", "error", err)
+	} else if err := c.database.SaveUser(&user); err != nil {
+		logger.Warn("client", "saved user save failed", "user_id", user.ID, "error", err)
+	}
+
 	c.startWebSocket(context.Background(), c.wsURL)
 
 	logger.Success("client", "initialized", "user_id", creds.UserID)

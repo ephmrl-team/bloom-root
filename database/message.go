@@ -91,6 +91,22 @@ func saveMessageTx(tx *sql.Tx, message *domain.Message) error {
 		}
 	}
 
+	if message.ReplyTo != nil && message.ReplyToMessage == nil {
+		var exists int
+		err := tx.QueryRow(`SELECT 1 FROM messages WHERE id = ?`, *message.ReplyTo).Scan(&exists)
+		if errors.Is(err, sql.ErrNoRows) {
+			logger.Warn(
+				"database",
+				"message reply target missing, dropping reply",
+				"message_id", message.ID,
+				"reply_to", *message.ReplyTo,
+			)
+			message.ReplyTo = nil
+		} else if err != nil {
+			return err
+		}
+	}
+
 	createdAt := messageCreatedAt(message)
 	threadRootID := messageThreadRootID(message)
 
