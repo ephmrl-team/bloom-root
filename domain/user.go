@@ -11,6 +11,7 @@ type User struct {
 	EcdhPublicKey  string    `db:"ecdh_public_key" json:"x448_public_key"`
 	EdPublicKey    string    `db:"ed_public_key" json:"ed448_public_key"`
 	Date           time.Time `db:"date" json:"date"`
+	CachedAt       time.Time `db:"cached_at" json:"-"`
 }
 
 type EditUserRequest struct {

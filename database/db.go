@@ -63,7 +63,8 @@ func NewDatabase(encryptionKey []byte, storagePath string) (*Database, error) {
 	    ml_kem_public_key TEXT NOT NULL,
 	    ecdh_public_key TEXT NOT NULL,
 	    ed_public_key TEXT NOT NULL,
-	    date DATETIME NOT NULL
+	    date DATETIME NOT NULL,
+	    cached_at DATETIME NOT NULL
 	);
 
 	CREATE TABLE IF NOT EXISTS chats (
@@ -196,6 +197,32 @@ func NewDatabase(encryptionKey []byte, storagePath string) (*Database, error) {
 		db.Close()
 		logger.Error("database", "database schema migration failed", "error", err)
 		return nil, fmt.Errorf("failed to create thread_root_id index: %w", err)
+	}
+
+	rows, err = db.Query(`
+		SELECT 1
+		FROM pragma_table_info('users')
+		WHERE name = 'cached_at'
+	`)
+	if err != nil {
+		db.Close()
+		logger.Error("database", "database schema inspection failed", "error", err)
+		return nil, fmt.Errorf("failed to inspect users schema: %w", err)
+	}
+	hasCachedAt := rows.Next()
+	rows.Close()
+
+	if !hasCachedAt {
+		if _, err := db.Exec(`
+			ALTER TABLE users
+			ADD COLUMN cached_at DATETIME NOT NULL DEFAULT '1970-01-01 00:00:00'
+		`); err != nil {
+			db.Close()
+			logger.Error("database", "database schema migration failed", "error", err)
+			return nil, fmt.Errorf("failed to add cached_at: %w", err)
+		}
+
+		logger.Info("database", "database schema migrated")
 	}
 
 	logger.Success("database", "database opened")
