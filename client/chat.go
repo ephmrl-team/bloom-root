@@ -3,6 +3,7 @@ package client
 import (
 	"context"
 	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"sort"
@@ -25,6 +26,15 @@ type ChatResponse struct {
 	LastReadMessage   *domain.DecryptedMessageWithReply `json:"last_read_message,omitempty"`
 	LastReadMessageID int                               `json:"last_read_message_id,omitempty"`
 	UnreadCount       int                               `json:"unread_count"`
+	ChatFingerprint   string                            `json:"chat_fingerprint,omitempty"`
+}
+
+func chatFingerprint(chatKey []byte) string {
+	if len(chatKey) == 0 {
+		return ""
+	}
+	sum := sha256.Sum256(chatKey)
+	return hex.EncodeToString(sum[:])
 }
 
 func (c *BloomClient) CreateChat(token *CancelToken, receiverUser *CreateChatRequest) ([]byte, error) {
@@ -318,9 +328,10 @@ func (c *BloomClient) createChat(ctx context.Context, receiverUser *CreateChatRe
 	}
 
 	response := ChatResponse{
-		RawChat:   createdChat.RawChat,
-		Me:        creds.UserJSON,
-		Recipient: recipientJSON,
+		RawChat:         createdChat.RawChat,
+		Me:              creds.UserJSON,
+		Recipient:       recipientJSON,
+		ChatFingerprint: chatFingerprint(chatKey),
 	}
 
 	if createdChat.Members != nil && len(*createdChat.Members) > 0 {
@@ -446,6 +457,7 @@ func (c *BloomClient) getChatsContext(ctx context.Context) (*[]ChatResponse, err
 		}
 
 		if lc, exists := localChatsMap[chat.ID]; exists {
+			newChatObject.ChatFingerprint = chatFingerprint(lc.ChatKey)
 			if chat.EncryptedLastMessage != nil {
 				if lc.LastMessage != nil && lc.LastMessage.ID == chat.EncryptedLastMessage.ID {
 					mapped := mappers.MapDomainMessageToDecrypted(lc.LastMessage)
@@ -573,6 +585,10 @@ func (c *BloomClient) getChatsContext(ctx context.Context) (*[]ChatResponse, err
 			logger.Warn("chat", "chat handshake finalize failed", "chat_id", id, "error", err)
 			brokenChats[id] = struct{}{}
 			continue
+		}
+
+		if idx, found := resultMap[id]; found {
+			result[idx].ChatFingerprint = chatFingerprint(chatKey)
 		}
 
 		if chat.EncryptedLastMessage != nil {
@@ -858,6 +874,7 @@ func (c *BloomClient) getLocalChats() ([]ChatResponse, error) {
 			LastReadMessage:   lastReadMessage,
 			LastReadMessageID: chat.LastReadMessageID,
 			UnreadCount:       chat.UnreadCount,
+			ChatFingerprint:   chatFingerprint(chat.ChatKey),
 		}
 
 		if presence, ok := c.getChatPresence(chat.ID); ok {
