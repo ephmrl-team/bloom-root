@@ -332,6 +332,30 @@ func UnmuteChat(chatID C.int) *C.char {
 	return C.CString(string(res))
 }
 
+//export PinChat
+func PinChat(chatID C.int) *C.char {
+	if globalClient == nil {
+		return notInitializedJSON()
+	}
+	res, err := globalClient.PinChat(nil, int(chatID))
+	if err != nil {
+		return makeErrorJSON(err)
+	}
+	return C.CString(string(res))
+}
+
+//export UnpinChat
+func UnpinChat(chatID C.int) *C.char {
+	if globalClient == nil {
+		return notInitializedJSON()
+	}
+	res, err := globalClient.UnpinChat(nil, int(chatID))
+	if err != nil {
+		return makeErrorJSON(err)
+	}
+	return C.CString(string(res))
+}
+
 //export OpenChat
 func OpenChat(chatID C.int) *C.char {
 	if globalClient == nil {

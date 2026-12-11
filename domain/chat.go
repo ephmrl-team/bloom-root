@@ -39,6 +39,8 @@ type RawChat struct {
 	Online     bool       `json:"online"`
 	LastSeenAt *time.Time `json:"last_seen_at"`
 	IsMuted    bool       `json:"is_muted"`
+	IsPinned   bool       `json:"is_pinned"`
+	PinnedAt   *time.Time `json:"pinned_at,omitempty"`
 }
 
 type Chat struct {
@@ -60,6 +62,13 @@ type ChatReadState struct {
 type ChatMuteState struct {
 	ChatID  int  `json:"chat_id"`
 	IsMuted bool `json:"is_muted"`
+}
+
+const MaxPinnedChats = 10
+
+type ChatPinState struct {
+	ChatID   int  `json:"chat_id"`
+	IsPinned bool `json:"is_pinned"`
 }
 
 type ChatWithKeys struct {

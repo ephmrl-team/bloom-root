@@ -77,6 +77,8 @@ func NewDatabase(encryptionKey []byte, storagePath string) (*Database, error) {
 	    last_read_at DATETIME,
 	    unread_count INTEGER NOT NULL DEFAULT 0,
 	    is_muted INTEGER NOT NULL DEFAULT 0,
+	    is_pinned INTEGER NOT NULL DEFAULT 0,
+	    pinned_at DATETIME,
 	    peer_last_read_message_id INTEGER NOT NULL DEFAULT 0,
 	    peer_last_read_at DATETIME,
 		created_at DATETIME NOT NULL
@@ -247,6 +249,58 @@ func NewDatabase(encryptionKey []byte, storagePath string) (*Database, error) {
 			db.Close()
 			logger.Error("database", "database schema migration failed", "error", err)
 			return nil, fmt.Errorf("failed to add is_muted: %w", err)
+		}
+
+		logger.Info("database", "database schema migrated")
+	}
+
+	rows, err = db.Query(`
+		SELECT 1
+		FROM pragma_table_info('chats')
+		WHERE name = 'is_pinned'
+	`)
+	if err != nil {
+		db.Close()
+		logger.Error("database", "database schema inspection failed", "error", err)
+		return nil, fmt.Errorf("failed to inspect chats schema: %w", err)
+	}
+	hasIsPinned := rows.Next()
+	rows.Close()
+
+	if !hasIsPinned {
+		if _, err := db.Exec(`
+			ALTER TABLE chats
+			ADD COLUMN is_pinned INTEGER NOT NULL DEFAULT 0
+		`); err != nil {
+			db.Close()
+			logger.Error("database", "database schema migration failed", "error", err)
+			return nil, fmt.Errorf("failed to add is_pinned: %w", err)
+		}
+
+		logger.Info("database", "database schema migrated")
+	}
+
+	rows, err = db.Query(`
+		SELECT 1
+		FROM pragma_table_info('chats')
+		WHERE name = 'pinned_at'
+	`)
+	if err != nil {
+		db.Close()
+		logger.Error("database", "database schema inspection failed", "error", err)
+		return nil, fmt.Errorf("failed to inspect chats schema: %w", err)
+	}
+	hasPinnedAt := rows.Next()
+	rows.Close()
+
+	if !hasPinnedAt {
+		if _, err := db.Exec(`
+			ALTER TABLE chats
+			ADD COLUMN pinned_at DATETIME
+		`); err != nil {
+			db.Close()
+			logger.Error("database", "database schema migration failed", "error", err)
+			return nil, fmt.Errorf("failed to add pinned_at: %w", err)
 		}
 
 		logger.Info("database", "database schema migrated")

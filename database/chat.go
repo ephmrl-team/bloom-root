@@ -34,16 +34,32 @@ func (d *Database) SaveChat(chat domain.Chat, chatKey, syncKey []byte) error {
 		isMuted = 1
 	}
 
+	isPinned := 0
+	var pinnedAt any
+	if chat.IsPinned {
+		isPinned = 1
+		if chat.PinnedAt != nil {
+			pinnedAt = chat.PinnedAt.UTC()
+		} else {
+			pinnedAt = time.Now().UTC()
+		}
+	}
+
 	_, err = d.db.Exec(`
-		INSERT INTO chats (id, members, handshake, chat_key, sync_key, is_muted, created_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?)
+		INSERT INTO chats (id, members, handshake, chat_key, sync_key, is_muted, is_pinned, pinned_at, created_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
 		ON CONFLICT(id) DO UPDATE SET
 			members = excluded.members,
 			handshake = excluded.handshake,
 			chat_key = excluded.chat_key,
 			sync_key = excluded.sync_key,
-			is_muted = excluded.is_muted;
-	`, chat.ID, string(membersJSON), string(handshakeJSON), encodedChatKey, encodedSyncKey, isMuted, chat.CreatedAt)
+			is_muted = excluded.is_muted,
+			is_pinned = excluded.is_pinned,
+			pinned_at = CASE
+				WHEN excluded.is_pinned = 1 THEN COALESCE(chats.pinned_at, excluded.pinned_at)
+				ELSE NULL
+			END;
+	`, chat.ID, string(membersJSON), string(handshakeJSON), encodedChatKey, encodedSyncKey, isMuted, isPinned, pinnedAt, chat.CreatedAt)
 	if err != nil {
 		logger.Error("database", "chat save failed", "chat_id", chat.ID, "error", err)
 		return err
@@ -70,15 +86,22 @@ func (d *Database) SaveChats(chats []domain.ChatWithKeys) error {
 			chat_key,
 			sync_key,
 			is_muted,
+			is_pinned,
+			pinned_at,
 			created_at
 		)
-		VALUES (?, ?, ?, ?, ?, ?, ?)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
 		ON CONFLICT(id) DO UPDATE SET
 			members = excluded.members,
 			handshake = excluded.handshake,
 			chat_key = excluded.chat_key,
 			sync_key = excluded.sync_key,
-			is_muted = excluded.is_muted;
+			is_muted = excluded.is_muted,
+			is_pinned = excluded.is_pinned,
+			pinned_at = CASE
+				WHEN excluded.is_pinned = 1 THEN COALESCE(chats.pinned_at, excluded.pinned_at)
+				ELSE NULL
+			END;
 	`)
 	if err != nil {
 		logger.Error("database", "chats prepare failed", "count", len(chats), "error", err)
@@ -107,6 +130,17 @@ func (d *Database) SaveChats(chats []domain.ChatWithKeys) error {
 			isMuted = 1
 		}
 
+		isPinned := 0
+		var pinnedAt any
+		if chat.IsPinned {
+			isPinned = 1
+			if chat.PinnedAt != nil {
+				pinnedAt = chat.PinnedAt.UTC()
+			} else {
+				pinnedAt = time.Now().UTC()
+			}
+		}
+
 		_, err = stmt.Exec(
 			chat.ID,
 			string(membersJSON),
@@ -114,6 +148,8 @@ func (d *Database) SaveChats(chats []domain.ChatWithKeys) error {
 			encodedChatKey,
 			encodedSyncKey,
 			isMuted,
+			isPinned,
+			pinnedAt,
 			chat.CreatedAt,
 		)
 		if err != nil {
@@ -135,7 +171,7 @@ func (d *Database) SaveChats(chats []domain.ChatWithKeys) error {
 func (d *Database) GetChat(chatID int, userID string) (*domain.ChatWithKeys, error) {
 	row := d.db.QueryRow(`
 		SELECT id, members, handshake, chat_key, sync_key, last_read_message_id, last_read_at,
-		       peer_last_read_message_id, peer_last_read_at, unread_count, is_muted, created_at
+		       peer_last_read_message_id, peer_last_read_at, unread_count, is_muted, is_pinned, pinned_at, created_at
 		FROM chats
 		WHERE id = ?
 	`, chatID)
@@ -148,6 +184,7 @@ func (d *Database) GetChat(chatID int, userID string) (*domain.ChatWithKeys, err
 		encodedSyncKey string
 		lastReadAt     sql.NullTime
 		peerLastReadAt sql.NullTime
+		pinnedAt       sql.NullTime
 	)
 
 	chatWithKeys := &domain.ChatWithKeys{}
@@ -164,6 +201,8 @@ func (d *Database) GetChat(chatID int, userID string) (*domain.ChatWithKeys, err
 		&peerLastReadAt,
 		&chatWithKeys.UnreadCount,
 		&chat.IsMuted,
+		&chat.IsPinned,
+		&pinnedAt,
 		&chat.CreatedAt,
 	)
 	if err != nil {
@@ -182,6 +221,11 @@ func (d *Database) GetChat(chatID int, userID string) (*domain.ChatWithKeys, err
 	if peerLastReadAt.Valid {
 		at := peerLastReadAt.Time.UTC()
 		chatWithKeys.PeerLastReadAt = &at
+	}
+
+	if pinnedAt.Valid {
+		at := pinnedAt.Time.UTC()
+		chat.PinnedAt = &at
 	}
 
 	if err := json.Unmarshal([]byte(membersJSON), &chat.Members); err != nil {
@@ -230,7 +274,7 @@ func (d *Database) GetChat(chatID int, userID string) (*domain.ChatWithKeys, err
 func (d *Database) GetChats(userID string) ([]domain.ChatWithKeys, error) {
 	rows, err := d.db.Query(`
 		SELECT id, members, handshake, chat_key, sync_key, last_read_message_id, last_read_at,
-		       peer_last_read_message_id, peer_last_read_at, unread_count, is_muted, created_at
+		       peer_last_read_message_id, peer_last_read_at, unread_count, is_muted, is_pinned, pinned_at, created_at
 		FROM chats
 	`)
 	if err != nil {
@@ -251,6 +295,7 @@ func (d *Database) GetChats(userID string) ([]domain.ChatWithKeys, error) {
 			encodedSyncKey string
 			lastReadAt     sql.NullTime
 			peerLastReadAt sql.NullTime
+			pinnedAt       sql.NullTime
 			lastReadID     int
 			peerLastReadID int
 			unreadCount    int
@@ -268,6 +313,8 @@ func (d *Database) GetChats(userID string) ([]domain.ChatWithKeys, error) {
 			&peerLastReadAt,
 			&unreadCount,
 			&chat.IsMuted,
+			&chat.IsPinned,
+			&pinnedAt,
 			&chat.CreatedAt,
 		); err != nil {
 			logger.Error("database", "chat scan failed", "error", err)
@@ -313,6 +360,11 @@ func (d *Database) GetChats(userID string) ([]domain.ChatWithKeys, error) {
 		if peerLastReadAt.Valid {
 			at := peerLastReadAt.Time.UTC()
 			chatWithKeys.PeerLastReadAt = &at
+		}
+
+		if pinnedAt.Valid {
+			at := pinnedAt.Time.UTC()
+			chat.PinnedAt = &at
 		}
 
 		chats = append(chats, chatWithKeys)

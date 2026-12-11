@@ -60,6 +60,12 @@ type ChatMuteEvent struct {
 	IsMuted bool   `json:"is_muted"`
 }
 
+type ChatPinEvent struct {
+	Type     string `json:"type"`
+	ChatID   int    `json:"chat_id"`
+	IsPinned bool   `json:"is_pinned"`
+}
+
 func (m *MessageNewEvent) UnmarshalJSON(data []byte) error {
 	var helper struct {
 		Type    string             `json:"type"`
@@ -331,6 +337,16 @@ func (c *BloomClient) connectAndListen(ctx context.Context, url string) error {
 				}
 
 				c.handleChatMuteEvent(&event)
+			case "chat.pin":
+				logger.Info("websocket", "chat.pin received", "endpoint", endpoint)
+
+				var event ChatPinEvent
+				if err := json.Unmarshal(message, &event); err != nil {
+					logger.Warn("websocket", "chat.pin unmarshal failed", "endpoint", endpoint, "error", err)
+					continue
+				}
+
+				c.handleChatPinEvent(&event)
 			case "presence.update":
 				logger.Info("websocket", "presence.update received", "endpoint", endpoint)
 
@@ -735,4 +751,18 @@ func (c *BloomClient) handleChatMuteEvent(chatMuteEvent *ChatMuteEvent) {
 	})
 
 	logger.Success("websocket", "chat.mute applied", "chat_id", chatMuteEvent.ChatID, "is_muted", chatMuteEvent.IsMuted)
+}
+
+func (c *BloomClient) handleChatPinEvent(chatPinEvent *ChatPinEvent) {
+	if chatPinEvent == nil || chatPinEvent.ChatID == 0 {
+		logger.Warn("websocket", "chat.pin ignored", "reason", "invalid event")
+		return
+	}
+
+	c.applyChatPinState(&domain.ChatPinState{
+		ChatID:   chatPinEvent.ChatID,
+		IsPinned: chatPinEvent.IsPinned,
+	})
+
+	logger.Success("websocket", "chat.pin applied", "chat_id", chatPinEvent.ChatID, "is_pinned", chatPinEvent.IsPinned)
 }

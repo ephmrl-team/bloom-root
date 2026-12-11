@@ -214,6 +214,45 @@ func getChatOtherMember(chat *domain.Chat, memberID string) *domain.User {
 	return nil
 }
 
+func pinnedAtForChat(chat domain.RawChat, localChats map[int]domain.ChatWithKeys, chatID int) *time.Time {
+	if !chat.IsPinned {
+		return nil
+	}
+
+	if local, exists := localChats[chatID]; exists && local.PinnedAt != nil {
+		return local.PinnedAt
+	}
+
+	at := time.Now().UTC()
+	return &at
+}
+
+func pinnedChatComesFirst(leftPinned bool, leftPinnedAt *time.Time, leftID int, rightPinned bool, rightPinnedAt *time.Time, rightID int) (bool, bool) {
+	if leftPinned != rightPinned {
+		return leftPinned, true
+	}
+
+	if !leftPinned {
+		return false, false
+	}
+
+	if leftPinnedAt != nil && rightPinnedAt != nil {
+		if !leftPinnedAt.Equal(*rightPinnedAt) {
+			return leftPinnedAt.After(*rightPinnedAt), true
+		}
+		return leftID > rightID, true
+	}
+
+	if leftPinnedAt != nil {
+		return true, true
+	}
+	if rightPinnedAt != nil {
+		return false, true
+	}
+
+	return leftID > rightID, true
+}
+
 func getChatRecipient(chat *domain.Chat, memberID string) (*domain.User, error) {
 	if chat == nil {
 		return nil, domain.ErrInvalidChat
@@ -388,6 +427,7 @@ func (c *BloomClient) getChatsContext(ctx context.Context) (*[]ChatResponse, err
 
 	chatsSlice := *chats
 	for i := range chatsSlice {
+		chatsSlice[i].RawChat.PinnedAt = pinnedAtForChat(chatsSlice[i].RawChat, localChatsMap, chatsSlice[i].ID)
 		c.savePeerReadState(chatsSlice[i].ID, chatsSlice[i].PeerReadState)
 	}
 
@@ -561,6 +601,8 @@ func (c *BloomClient) getChatsContext(ctx context.Context) (*[]ChatResponse, err
 			continue
 		}
 
+		chat.RawChat.PinnedAt = pinnedAtForChat(chat.RawChat, localChatsMap, id)
+
 		recipient, err := getChatRecipient(chat, creds.UserID)
 		if err != nil {
 			logger.Warn("chat", "chat skipped", "chat_id", id, "user_id", creds.UserID, "error", err)
@@ -702,6 +744,35 @@ func (c *BloomClient) getChatsContext(ctx context.Context) (*[]ChatResponse, err
 		}
 	}
 
+	sort.SliceStable(result, func(i, j int) bool {
+		left := &result[i]
+		right := &result[j]
+
+		if before, handled := pinnedChatComesFirst(left.IsPinned, left.PinnedAt, left.ID, right.IsPinned, right.PinnedAt, right.ID); handled {
+			return before
+		}
+
+		leftLastMessage := left.LastMessage
+		rightLastMessage := right.LastMessage
+
+		if leftLastMessage != nil && rightLastMessage != nil {
+			if !leftLastMessage.CreatedAt.Equal(rightLastMessage.CreatedAt) {
+				return leftLastMessage.CreatedAt.After(rightLastMessage.CreatedAt)
+			}
+
+			return left.ID > right.ID
+		}
+
+		if leftLastMessage != nil {
+			return true
+		}
+		if rightLastMessage != nil {
+			return false
+		}
+
+		return left.ID > right.ID
+	})
+
 	logger.Success("chat", "chats loaded", "count", len(result))
 
 	return &result, nil
@@ -807,15 +878,22 @@ func (c *BloomClient) getLocalChats() ([]ChatResponse, error) {
 	}
 
 	sort.SliceStable(chats, func(i, j int) bool {
-		leftLastMessage := chats[i].LastMessage
-		rightLastMessage := chats[j].LastMessage
+		left := &chats[i]
+		right := &chats[j]
+
+		if before, handled := pinnedChatComesFirst(left.IsPinned, left.PinnedAt, left.ID, right.IsPinned, right.PinnedAt, right.ID); handled {
+			return before
+		}
+
+		leftLastMessage := left.LastMessage
+		rightLastMessage := right.LastMessage
 
 		if leftLastMessage != nil && rightLastMessage != nil {
 			if !leftLastMessage.CreatedAt.Equal(rightLastMessage.CreatedAt) {
 				return leftLastMessage.CreatedAt.After(rightLastMessage.CreatedAt)
 			}
 
-			return chats[i].ID > chats[j].ID
+			return left.ID > right.ID
 		}
 
 		if leftLastMessage != nil {
@@ -825,7 +903,7 @@ func (c *BloomClient) getLocalChats() ([]ChatResponse, error) {
 			return false
 		}
 
-		return chats[i].ID > chats[j].ID
+		return left.ID > right.ID
 	})
 
 	result := make([]ChatResponse, 0, len(chats))
