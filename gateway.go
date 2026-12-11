@@ -308,6 +308,30 @@ func GetLocalChats() *C.char {
 	return C.CString(string(res))
 }
 
+//export MuteChat
+func MuteChat(chatID C.int) *C.char {
+	if globalClient == nil {
+		return notInitializedJSON()
+	}
+	res, err := globalClient.MuteChat(nil, int(chatID))
+	if err != nil {
+		return makeErrorJSON(err)
+	}
+	return C.CString(string(res))
+}
+
+//export UnmuteChat
+func UnmuteChat(chatID C.int) *C.char {
+	if globalClient == nil {
+		return notInitializedJSON()
+	}
+	res, err := globalClient.UnmuteChat(nil, int(chatID))
+	if err != nil {
+		return makeErrorJSON(err)
+	}
+	return C.CString(string(res))
+}
+
 //export OpenChat
 func OpenChat(chatID C.int) *C.char {
 	if globalClient == nil {

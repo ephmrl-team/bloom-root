@@ -54,6 +54,12 @@ type MessageSeenEvent struct {
 	Messages          []int     `json:"messages"`
 }
 
+type ChatMuteEvent struct {
+	Type    string `json:"type"`
+	ChatID  int    `json:"chat_id"`
+	IsMuted bool   `json:"is_muted"`
+}
+
 func (m *MessageNewEvent) UnmarshalJSON(data []byte) error {
 	var helper struct {
 		Type    string             `json:"type"`
@@ -315,6 +321,16 @@ func (c *BloomClient) connectAndListen(ctx context.Context, url string) error {
 				}
 
 				c.handleMessageSeenEvent(&event)
+			case "chat.mute":
+				logger.Info("websocket", "chat.mute received", "endpoint", endpoint)
+
+				var event ChatMuteEvent
+				if err := json.Unmarshal(message, &event); err != nil {
+					logger.Warn("websocket", "chat.mute unmarshal failed", "endpoint", endpoint, "error", err)
+					continue
+				}
+
+				c.handleChatMuteEvent(&event)
 			case "presence.update":
 				logger.Info("websocket", "presence.update received", "endpoint", endpoint)
 
@@ -705,4 +721,18 @@ func (c *BloomClient) handleMessageSeenEvent(messageSeenEvent *MessageSeenEvent)
 	logger.Success("websocket", "message.seen applied", "chat_id", messageSeenEvent.ChatID, "user_id", messageSeenEvent.UserID, "count", len(messageSeenEvent.Messages), "last_read_message_id", messageSeenEvent.LastReadMessageID)
 
 	c.notifyChatsUpdated()
+}
+
+func (c *BloomClient) handleChatMuteEvent(chatMuteEvent *ChatMuteEvent) {
+	if chatMuteEvent == nil || chatMuteEvent.ChatID == 0 {
+		logger.Warn("websocket", "chat.mute ignored", "reason", "invalid event")
+		return
+	}
+
+	c.applyChatMuteState(&domain.ChatMuteState{
+		ChatID:  chatMuteEvent.ChatID,
+		IsMuted: chatMuteEvent.IsMuted,
+	})
+
+	logger.Success("websocket", "chat.mute applied", "chat_id", chatMuteEvent.ChatID, "is_muted", chatMuteEvent.IsMuted)
 }

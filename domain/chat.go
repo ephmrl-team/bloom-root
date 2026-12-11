@@ -38,6 +38,7 @@ type RawChat struct {
 	CreatedAt  time.Time  `json:"created_at"`
 	Online     bool       `json:"online"`
 	LastSeenAt *time.Time `json:"last_seen_at"`
+	IsMuted    bool       `json:"is_muted"`
 }
 
 type Chat struct {
@@ -54,6 +55,11 @@ type Chat struct {
 type ChatReadState struct {
 	LastReadMessageID int        `json:"last_read_message_id"`
 	LastReadAt        *time.Time `json:"last_read_at,omitempty"`
+}
+
+type ChatMuteState struct {
+	ChatID  int  `json:"chat_id"`
+	IsMuted bool `json:"is_muted"`
 }
 
 type ChatWithKeys struct {

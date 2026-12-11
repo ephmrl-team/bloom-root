@@ -29,15 +29,21 @@ func (d *Database) SaveChat(chat domain.Chat, chatKey, syncKey []byte) error {
 	encodedChatKey := base64.StdEncoding.EncodeToString(chatKey)
 	encodedSyncKey := base64.StdEncoding.EncodeToString(syncKey)
 
+	isMuted := 0
+	if chat.IsMuted {
+		isMuted = 1
+	}
+
 	_, err = d.db.Exec(`
-		INSERT INTO chats (id, members, handshake, chat_key, sync_key, created_at)
-		VALUES (?, ?, ?, ?, ?, ?)
+		INSERT INTO chats (id, members, handshake, chat_key, sync_key, is_muted, created_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?)
 		ON CONFLICT(id) DO UPDATE SET
 			members = excluded.members,
 			handshake = excluded.handshake,
 			chat_key = excluded.chat_key,
-			sync_key = excluded.sync_key;
-	`, chat.ID, string(membersJSON), string(handshakeJSON), encodedChatKey, encodedSyncKey, chat.CreatedAt)
+			sync_key = excluded.sync_key,
+			is_muted = excluded.is_muted;
+	`, chat.ID, string(membersJSON), string(handshakeJSON), encodedChatKey, encodedSyncKey, isMuted, chat.CreatedAt)
 	if err != nil {
 		logger.Error("database", "chat save failed", "chat_id", chat.ID, "error", err)
 		return err
@@ -63,14 +69,16 @@ func (d *Database) SaveChats(chats []domain.ChatWithKeys) error {
 			handshake,
 			chat_key,
 			sync_key,
+			is_muted,
 			created_at
 		)
-		VALUES (?, ?, ?, ?, ?, ?)
+		VALUES (?, ?, ?, ?, ?, ?, ?)
 		ON CONFLICT(id) DO UPDATE SET
 			members = excluded.members,
 			handshake = excluded.handshake,
 			chat_key = excluded.chat_key,
-			sync_key = excluded.sync_key;
+			sync_key = excluded.sync_key,
+			is_muted = excluded.is_muted;
 	`)
 	if err != nil {
 		logger.Error("database", "chats prepare failed", "count", len(chats), "error", err)
@@ -94,12 +102,18 @@ func (d *Database) SaveChats(chats []domain.ChatWithKeys) error {
 		encodedChatKey := base64.StdEncoding.EncodeToString(chat.ChatKey)
 		encodedSyncKey := base64.StdEncoding.EncodeToString(chat.SyncKey)
 
+		isMuted := 0
+		if chat.IsMuted {
+			isMuted = 1
+		}
+
 		_, err = stmt.Exec(
 			chat.ID,
 			string(membersJSON),
 			string(handshakeJSON),
 			encodedChatKey,
 			encodedSyncKey,
+			isMuted,
 			chat.CreatedAt,
 		)
 		if err != nil {
@@ -121,7 +135,7 @@ func (d *Database) SaveChats(chats []domain.ChatWithKeys) error {
 func (d *Database) GetChat(chatID int, userID string) (*domain.ChatWithKeys, error) {
 	row := d.db.QueryRow(`
 		SELECT id, members, handshake, chat_key, sync_key, last_read_message_id, last_read_at,
-		       peer_last_read_message_id, peer_last_read_at, unread_count, created_at
+		       peer_last_read_message_id, peer_last_read_at, unread_count, is_muted, created_at
 		FROM chats
 		WHERE id = ?
 	`, chatID)
@@ -149,6 +163,7 @@ func (d *Database) GetChat(chatID int, userID string) (*domain.ChatWithKeys, err
 		&chatWithKeys.PeerLastReadMessageID,
 		&peerLastReadAt,
 		&chatWithKeys.UnreadCount,
+		&chat.IsMuted,
 		&chat.CreatedAt,
 	)
 	if err != nil {
@@ -215,7 +230,7 @@ func (d *Database) GetChat(chatID int, userID string) (*domain.ChatWithKeys, err
 func (d *Database) GetChats(userID string) ([]domain.ChatWithKeys, error) {
 	rows, err := d.db.Query(`
 		SELECT id, members, handshake, chat_key, sync_key, last_read_message_id, last_read_at,
-		       peer_last_read_message_id, peer_last_read_at, unread_count, created_at
+		       peer_last_read_message_id, peer_last_read_at, unread_count, is_muted, created_at
 		FROM chats
 	`)
 	if err != nil {
@@ -252,6 +267,7 @@ func (d *Database) GetChats(userID string) ([]domain.ChatWithKeys, error) {
 			&peerLastReadID,
 			&peerLastReadAt,
 			&unreadCount,
+			&chat.IsMuted,
 			&chat.CreatedAt,
 		); err != nil {
 			logger.Error("database", "chat scan failed", "error", err)
