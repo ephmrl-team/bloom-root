@@ -1,0 +1,34 @@
+package client
+
+import (
+	"encoding/json"
+
+	"github.com/ephmrl-team/bloom-root/domain"
+	"github.com/ephmrl-team/bloom-root/logger"
+)
+
+func (c *BloomClient) ReportUser(token *CancelToken, req *domain.ReportRequest) ([]byte, error) {
+	logger.Info("report", "submitting report", "user_id", req.UserID, "reason", req.Reason)
+
+	creds, err := c.getCredentials()
+	if err != nil {
+		logger.Error("report", "report failed", "user_id", req.UserID, "error", err)
+		return nil, err
+	}
+
+	if err := c.reportManager.Create(token.context(), req); err != nil {
+		logger.Error("report", "report failed", "user_id", req.UserID, "reporter_id", creds.UserID, "error", err)
+		return nil, err
+	}
+
+	res := domain.SuccessResponse{Success: true}
+	resJSON, err := json.Marshal(res)
+	if err != nil {
+		logger.Error("report", "report marshal failed", "user_id", req.UserID, "error", err)
+		return nil, err
+	}
+
+	logger.Success("report", "report submitted", "user_id", req.UserID, "reporter_id", creds.UserID)
+
+	return resJSON, nil
+}

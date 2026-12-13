@@ -744,6 +744,27 @@ func (c *BloomClient) getChatsContext(ctx context.Context) (*[]ChatResponse, err
 		}
 	}
 
+	for _, localChat := range localChats {
+		if localChat.RawChat.Type != "private" {
+			continue
+		}
+		if _, exists := chatsMap[localChat.ID]; exists {
+			continue
+		}
+		if localChat.RawChat.CreatedAt.After(time.Now().Add(-time.Minute)) {
+			continue
+		}
+		pending, err := c.database.HasPendingSends(localChat.ID)
+		if err != nil || pending {
+			continue
+		}
+		if err := c.database.DeleteChat(localChat.ID); err != nil {
+			logger.Warn("chat", "ghost chat delete failed", "chat_id", localChat.ID, "error", err)
+			continue
+		}
+		logger.Info("chat", "ghost chat deleted", "chat_id", localChat.ID)
+	}
+
 	sort.SliceStable(result, func(i, j int) bool {
 		left := &result[i]
 		right := &result[j]

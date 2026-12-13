@@ -24,3 +24,20 @@ type EditUserResponse struct {
 	Success bool `json:"success"`
 	User    User `json:"user"`
 }
+
+type UserBlockState struct {
+	UserID    string `json:"user_id"`
+	IsBlocked bool   `json:"is_blocked"`
+}
+
+type SuccessResponse struct {
+	Success bool `json:"success"`
+}
+
+type ReportRequest struct {
+	UserID    string  `json:"user_id"`
+	ChatID    *int    `json:"chat_id,omitempty"`
+	MessageID *int    `json:"message_id,omitempty"`
+	Reason    string  `json:"reason"`
+	Details   *string `json:"details,omitempty"`
+}

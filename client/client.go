@@ -17,6 +17,7 @@ import (
 	exchangeClient "github.com/ephmrl-team/bloom-root/api/exchange"
 	messageClient "github.com/ephmrl-team/bloom-root/api/message"
 	pushClient "github.com/ephmrl-team/bloom-root/api/push"
+	reportClient "github.com/ephmrl-team/bloom-root/api/report"
 	userClient "github.com/ephmrl-team/bloom-root/api/user"
 	"github.com/ephmrl-team/bloom-root/database"
 	"github.com/ephmrl-team/bloom-root/domain"
@@ -25,6 +26,7 @@ import (
 	chatManager "github.com/ephmrl-team/bloom-root/managers/chat"
 	exchangeManager "github.com/ephmrl-team/bloom-root/managers/exchange"
 	messageManager "github.com/ephmrl-team/bloom-root/managers/message"
+	reportManager "github.com/ephmrl-team/bloom-root/managers/report"
 	userManager "github.com/ephmrl-team/bloom-root/managers/user"
 	"github.com/gorilla/websocket"
 	"github.com/slipe-fun/skid-v4/pkg/identity"
@@ -73,6 +75,7 @@ type BloomClient struct {
 	userManager     *userManager.UserManager
 	chatManager     *chatManager.ChatManager
 	messageManager  *messageManager.MessageManager
+	reportManager   *reportManager.ReportManager
 	pushClient      *pushClient.PushClient
 	credentials     *domain.SavedCredentials
 	credentialsMu   sync.RWMutex
@@ -165,6 +168,7 @@ func NewClientWithOptions(baseURL, wsURL, storagePath string, encryptionKey []by
 	cc := chatClient.NewChatClient(c)
 	mc := messageClient.NewMessageClient(c)
 	pc := pushClient.NewPushClient(c)
+	rc := reportClient.NewReportClient(c)
 
 	localKey := make([]byte, len(encryptionKey))
 	copy(localKey, encryptionKey)
@@ -178,6 +182,7 @@ func NewClientWithOptions(baseURL, wsURL, storagePath string, encryptionKey []by
 		userManager:     userManager.NewUserManager(uc),
 		chatManager:     chatManager.NewChatManager(cc),
 		messageManager:  messageManager.NewMessageManager(mc),
+		reportManager:   reportManager.NewReportManager(rc),
 		pushClient:      pc,
 		storagePath:     storagePath,
 		encryptionKey:   localKey,

@@ -344,3 +344,108 @@ func (c *BloomClient) UnregisterUserListener() {
 
 	logger.Info("user", "user listener unregistered")
 }
+
+func (c *BloomClient) BlockUser(token *CancelToken, userID string) ([]byte, error) {
+	logger.Info("user", "blocking user", "user_id", userID)
+
+	creds, err := c.getCredentials()
+	if err != nil {
+		logger.Error("user", "block user failed", "user_id", userID, "error", err)
+		return nil, err
+	}
+
+	state, err := c.userManager.Block(token.context(), userID)
+	if err != nil {
+		logger.Error("user", "block user failed", "user_id", userID, "error", err)
+		return nil, err
+	}
+
+	if err := c.database.SetUserBlocked(state.UserID); err != nil {
+		logger.Warn("user", "blocked user save failed", "user_id", state.UserID, "error", err)
+	}
+	c.notifyChatsUpdated()
+
+	stateJSON, err := json.Marshal(state)
+	if err != nil {
+		logger.Error("user", "block user marshal failed", "user_id", userID, "error", err)
+		return nil, err
+	}
+
+	logger.Success("user", "user blocked", "user_id", state.UserID, "blocker_id", creds.UserID)
+
+	return stateJSON, nil
+}
+
+func (c *BloomClient) UnblockUser(token *CancelToken, userID string) ([]byte, error) {
+	logger.Info("user", "unblocking user", "user_id", userID)
+
+	creds, err := c.getCredentials()
+	if err != nil {
+		logger.Error("user", "unblock user failed", "user_id", userID, "error", err)
+		return nil, err
+	}
+
+	state, err := c.userManager.Unblock(token.context(), userID)
+	if err != nil {
+		logger.Error("user", "unblock user failed", "user_id", userID, "error", err)
+		return nil, err
+	}
+
+	if err := c.database.DeleteUserBlocked(state.UserID); err != nil {
+		logger.Warn("user", "blocked user delete failed", "user_id", state.UserID, "error", err)
+	}
+	c.notifyChatsUpdated()
+
+	stateJSON, err := json.Marshal(state)
+	if err != nil {
+		logger.Error("user", "unblock user marshal failed", "user_id", userID, "error", err)
+		return nil, err
+	}
+
+	logger.Success("user", "user unblocked", "user_id", state.UserID, "blocker_id", creds.UserID)
+
+	return stateJSON, nil
+}
+
+func (c *BloomClient) GetBlockedUsers(token *CancelToken) ([]byte, error) {
+	logger.Info("user", "loading blocked users")
+
+	users, err := c.userManager.GetBlocked(token.context())
+	if err != nil {
+		logger.Error("user", "blocked users load failed", "error", err)
+		return nil, err
+	}
+	if users == nil {
+		users = []domain.User{}
+	}
+
+	usersJSON, err := json.Marshal(users)
+	if err != nil {
+		logger.Error("user", "blocked users marshal failed", "error", err)
+		return nil, err
+	}
+
+	logger.Success("user", "blocked users loaded", "count", len(users))
+
+	return usersJSON, nil
+}
+
+func (c *BloomClient) DeleteAccount(token *CancelToken) error {
+	logger.Info("user", "deleting account")
+
+	if _, err := c.getCredentials(); err != nil {
+		logger.Error("user", "delete account failed", "error", err)
+		return err
+	}
+
+	if err := c.userManager.Delete(token.context()); err != nil {
+		logger.Error("user", "delete account failed", "error", err)
+		return err
+	}
+
+	c.ClearCredentials()
+
+	logger.Success("user", "account deleted")
+
+	return nil
+}

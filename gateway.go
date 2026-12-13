@@ -52,6 +52,7 @@ import (
 	"unsafe"
 
 	"github.com/ephmrl-team/bloom-root/client"
+	"github.com/ephmrl-team/bloom-root/domain"
 	"github.com/ephmrl-team/bloom-root/logger"
 	"github.com/ephmrl-team/bloom-root/version"
 )
@@ -524,6 +525,82 @@ func UnregisterPushToken(tokenValue *C.char) *C.char {
 		return notInitializedJSON()
 	}
 	res, err := globalClient.UnregisterPushToken(nil, C.GoString(tokenValue))
+	if err != nil {
+		return makeErrorJSON(err)
+	}
+	return C.CString(string(res))
+}
+
+//export BlockUser
+func BlockUser(userID *C.char) *C.char {
+	if globalClient == nil {
+		return notInitializedJSON()
+	}
+	res, err := globalClient.BlockUser(nil, C.GoString(userID))
+	if err != nil {
+		return makeErrorJSON(err)
+	}
+	return C.CString(string(res))
+}
+
+//export UnblockUser
+func UnblockUser(userID *C.char) *C.char {
+	if globalClient == nil {
+		return notInitializedJSON()
+	}
+	res, err := globalClient.UnblockUser(nil, C.GoString(userID))
+	if err != nil {
+		return makeErrorJSON(err)
+	}
+	return C.CString(string(res))
+}
+
+//export GetBlockedUsers
+func GetBlockedUsers() *C.char {
+	if globalClient == nil {
+		return notInitializedJSON()
+	}
+	res, err := globalClient.GetBlockedUsers(nil)
+	if err != nil {
+		return makeErrorJSON(err)
+	}
+	return C.CString(string(res))
+}
+
+//export DeleteAccount
+func DeleteAccount() *C.char {
+	if globalClient == nil {
+		return notInitializedJSON()
+	}
+	if err := globalClient.DeleteAccount(nil); err != nil {
+		return makeErrorJSON(err)
+	}
+	return nil
+}
+
+//export ReportUser
+func ReportUser(userID, reason, details *C.char, chatID, messageID C.int) *C.char {
+	if globalClient == nil {
+		return notInitializedJSON()
+	}
+	req := &domain.ReportRequest{
+		UserID: C.GoString(userID),
+		Reason: C.GoString(reason),
+	}
+	if chatID != 0 {
+		v := int(chatID)
+		req.ChatID = &v
+	}
+	if messageID != 0 {
+		v := int(messageID)
+		req.MessageID = &v
+	}
+	if details != nil {
+		if v := C.GoString(details); v != "" {
+			req.Details = &v
+		}
+	}
+	res, err := globalClient.ReportUser(nil, req)
 	if err != nil {
 		return makeErrorJSON(err)
 	}

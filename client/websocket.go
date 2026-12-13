@@ -66,6 +66,17 @@ type ChatPinEvent struct {
 	IsPinned bool   `json:"is_pinned"`
 }
 
+type UserBlockEvent struct {
+	Type      string `json:"type"`
+	UserID    string `json:"user_id"`
+	IsBlocked bool   `json:"is_blocked"`
+}
+
+type ChatDeletedEvent struct {
+	Type   string `json:"type"`
+	ChatID int    `json:"chat_id"`
+}
+
 func (m *MessageNewEvent) UnmarshalJSON(data []byte) error {
 	var helper struct {
 		Type    string             `json:"type"`
@@ -347,6 +358,26 @@ func (c *BloomClient) connectAndListen(ctx context.Context, url string) error {
 				}
 
 				c.handleChatPinEvent(&event)
+			case "user.block":
+				logger.Info("websocket", "user.block received", "endpoint", endpoint)
+
+				var event UserBlockEvent
+				if err := json.Unmarshal(message, &event); err != nil {
+					logger.Warn("websocket", "user.block unmarshal failed", "endpoint", endpoint, "error", err)
+					continue
+				}
+
+				c.handleUserBlockEvent(&event)
+			case "chat.deleted":
+				logger.Info("websocket", "chat.deleted received", "endpoint", endpoint)
+
+				var event ChatDeletedEvent
+				if err := json.Unmarshal(message, &event); err != nil {
+					logger.Warn("websocket", "chat.deleted unmarshal failed", "endpoint", endpoint, "error", err)
+					continue
+				}
+
+				c.handleChatDeletedEvent(&event)
 			case "presence.update":
 				logger.Info("websocket", "presence.update received", "endpoint", endpoint)
 
@@ -765,4 +796,43 @@ func (c *BloomClient) handleChatPinEvent(chatPinEvent *ChatPinEvent) {
 	})
 
 	logger.Success("websocket", "chat.pin applied", "chat_id", chatPinEvent.ChatID, "is_pinned", chatPinEvent.IsPinned)
+}
+
+func (c *BloomClient) handleUserBlockEvent(event *UserBlockEvent) {
+	if event == nil || event.UserID == "" {
+		logger.Warn("websocket", "user.block ignored", "reason", "invalid event")
+		return
+	}
+
+	if event.IsBlocked {
+		if err := c.database.SetUserBlocked(event.UserID); err != nil {
+			logger.Warn("websocket", "blocked user save failed", "user_id", event.UserID, "error", err)
+			return
+		}
+	} else {
+		if err := c.database.DeleteUserBlocked(event.UserID); err != nil {
+			logger.Warn("websocket", "blocked user delete failed", "user_id", event.UserID, "error", err)
+			return
+		}
+	}
+
+	logger.Success("websocket", "user.block applied", "user_id", event.UserID, "is_blocked", event.IsBlocked)
+
+	c.notifyChatsUpdated()
+}
+
+func (c *BloomClient) handleChatDeletedEvent(event *ChatDeletedEvent) {
+	if event == nil || event.ChatID == 0 {
+		logger.Warn("websocket", "chat.deleted ignored", "reason", "invalid event")
+		return
+	}
+
+	if err := c.database.DeleteChat(event.ChatID); err != nil {
+		logger.Warn("websocket", "chat delete failed", "chat_id", event.ChatID, "error", err)
+		return
+	}
+
+	logger.Success("websocket", "chat.deleted applied", "chat_id", event.ChatID)
+
+	c.notifyChatsUpdated()
 }

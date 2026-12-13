@@ -583,3 +583,28 @@ func (d *Database) SetChatUnreadCount(chatID, unreadCount int) error {
 
 	return nil
 }
+
+func (d *Database) DeleteChat(chatID int) error {
+	if d == nil || d.db == nil {
+		return fmt.Errorf("database is not initialized")
+	}
+	_, err := d.db.Exec(`DELETE FROM chats WHERE id = ?`, chatID)
+	if err != nil {
+		logger.Error("database", "chat delete failed", "chat_id", chatID, "error", err)
+		return err
+	}
+	return nil
+}
+
+func (d *Database) HasPendingSends(chatID int) (bool, error) {
+	if d == nil || d.db == nil {
+		return false, fmt.Errorf("database is not initialized")
+	}
+	var exists bool
+	err := d.db.QueryRow(`SELECT EXISTS(SELECT 1 FROM pending_sends WHERE chat_id = ?)`, chatID).Scan(&exists)
+	if err != nil {
+		logger.Error("database", "pending sends lookup failed", "chat_id", chatID, "error", err)
+		return false, err
+	}
+	return exists, nil
+}

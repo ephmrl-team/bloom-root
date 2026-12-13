@@ -67,6 +67,11 @@ func NewDatabase(encryptionKey []byte, storagePath string) (*Database, error) {
 	    cached_at DATETIME NOT NULL
 	);
 
+	CREATE TABLE IF NOT EXISTS blocked_users (
+	    user_id TEXT PRIMARY KEY,
+	    created_at DATETIME NOT NULL
+	);
+
 	CREATE TABLE IF NOT EXISTS chats (
 	    id INTEGER PRIMARY KEY,
 	    members TEXT NOT NULL,
@@ -331,6 +336,7 @@ func (d *Database) ClearAll() error {
 		"messages",
 		"chat_sync_states",
 		"chats",
+		"blocked_users",
 		"users",
 	} {
 		if _, err := tx.Exec("DELETE FROM " + table); err != nil {
