@@ -53,6 +53,7 @@ import (
 
 	"github.com/ephmrl-team/bloom-root/client"
 	"github.com/ephmrl-team/bloom-root/logger"
+	"github.com/ephmrl-team/bloom-root/version"
 )
 
 var globalClient *client.BloomClient
@@ -134,6 +135,11 @@ func GetLogFilePath() *C.char {
 	}
 
 	return C.CString(globalClient.LogFilePath())
+}
+
+//export GetVersion
+func GetVersion() *C.char {
+	return C.CString(version.Version)
 }
 
 //export FreeString
