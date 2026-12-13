@@ -579,21 +579,13 @@ func DeleteAccount() *C.char {
 }
 
 //export ReportUser
-func ReportUser(userID, reason, details *C.char, chatID, messageID C.int) *C.char {
+func ReportUser(userID, reason, details *C.char) *C.char {
 	if globalClient == nil {
 		return notInitializedJSON()
 	}
 	req := &domain.ReportRequest{
 		UserID: C.GoString(userID),
 		Reason: C.GoString(reason),
-	}
-	if chatID != 0 {
-		v := int(chatID)
-		req.ChatID = &v
-	}
-	if messageID != 0 {
-		v := int(messageID)
-		req.MessageID = &v
 	}
 	if details != nil {
 		if v := C.GoString(details); v != "" {
