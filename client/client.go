@@ -99,6 +99,9 @@ type BloomClient struct {
 	syncCancel              context.CancelFunc
 	syncDone                chan struct{}
 	syncMu                  sync.Mutex
+	blockedSyncMu           sync.Mutex
+	blockedSyncRunning      bool
+	blockedSyncPending      bool
 
 	wsConnected        bool
 	wsMu               sync.Mutex

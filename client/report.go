@@ -7,6 +7,10 @@ import (
 	"github.com/ephmrl-team/bloom-root/logger"
 )
 
+func (c *BloomClient) ReportUserReason(token *CancelToken, userID, reason string) ([]byte, error) {
+	return c.ReportUser(token, &domain.ReportRequest{UserID: userID, Reason: reason})
+}
+
 func (c *BloomClient) ReportUser(token *CancelToken, req *domain.ReportRequest) ([]byte, error) {
 	logger.Info("report", "submitting report", "user_id", req.UserID, "reason", req.Reason)
 

@@ -1,3 +1,4 @@
 BloomKit.xcframework
+BloomRoot.xcframework
 examples/client/storage/*
 .DS_Store

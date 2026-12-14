@@ -55,6 +55,8 @@ func (c *BloomClient) GetMe(token *CancelToken) ([]byte, error) {
 		return nil, err
 	}
 
+	c.applyUserBlockState(user)
+
 	userBytes, err := json.Marshal(user)
 	if err != nil {
 		logger.Error("user", "current user marshal failed", "user_id", user.ID, "error", err)
@@ -101,6 +103,8 @@ func (c *BloomClient) SearchUsers(token *CancelToken, query string) ([]byte, err
 		logger.Warn("user", "search results save failed", "count", len(*users), "error", err)
 		return nil, err
 	}
+
+	c.applyUsersBlockState(*users)
 
 	usersBytes, err := json.Marshal(users)
 	if err != nil {
@@ -162,6 +166,8 @@ func (c *BloomClient) EditUser(token *CancelToken, req *EditRequest) ([]byte, er
 		return nil, err
 	}
 
+	c.applyUserBlockState(&editedUser.User)
+
 	editedUserBytes, err := json.Marshal(editedUser.User)
 	if err != nil {
 		logger.Error("user", "edited user marshal failed", "user_id", editedUser.User.ID, "error", err)
@@ -179,6 +185,10 @@ func (c *BloomClient) EditUser(token *CancelToken, req *EditRequest) ([]byte, er
 
 func (c *BloomClient) GetUser(token *CancelToken, userID string) ([]byte, error) {
 	logger.Info("user", "loading user", "user_id", userID)
+
+	if err := c.syncRemoteBlockedUsers(token.context()); err != nil {
+		logger.Warn("user", "blocked users sync failed", "user_id", userID, "error", err)
+	}
 
 	user, err := c.userManager.Get(token.context(), userID)
 	if err != nil {
@@ -205,6 +215,8 @@ func (c *BloomClient) GetUser(token *CancelToken, userID string) ([]byte, error)
 		return nil, err
 	}
 
+	c.applyUserBlockState(user)
+
 	userBytes, err := json.Marshal(user)
 	if err != nil {
 		logger.Error("user", "user marshal failed", "user_id", userID, "error", err)
@@ -227,7 +239,12 @@ func (c *BloomClient) getOrFetchUser(ctx context.Context, userID string) (*domai
 		age := time.Since(user.CachedAt)
 		if age >= 0 && age < userCacheTTL {
 			logger.Info("user", "user cache hit", "user_id", userID)
-			return verifyUser(user, userID)
+			verified, err := verifyUser(user, userID)
+			if err != nil {
+				return nil, err
+			}
+			c.applyUserBlockState(verified)
+			return verified, nil
 		}
 	}
 
@@ -248,7 +265,12 @@ func (c *BloomClient) getOrFetchUser(ctx context.Context, userID string) (*domai
 		return nil, err
 	}
 
-	return verifyUser(user, userID)
+	verified, err := verifyUser(user, userID)
+	if err != nil {
+		return nil, err
+	}
+	c.applyUserBlockState(verified)
+	return verified, nil
 }
 
 func verifyUser(user *domain.User, userID string) (*domain.User, error) {
@@ -266,6 +288,10 @@ func verifyUser(user *domain.User, userID string) (*domain.User, error) {
 
 func (c *BloomClient) GetOrFetchUser(token *CancelToken, userID string) ([]byte, error) {
 	logger.Info("user", "loading user from cache", "user_id", userID)
+
+	if err := c.syncRemoteBlockedUsers(token.context()); err != nil {
+		logger.Warn("user", "blocked users sync failed", "user_id", userID, "error", err)
+	}
 
 	user, err := c.getOrFetchUser(token.context(), userID)
 	if err != nil {
@@ -325,6 +351,91 @@ func (c *BloomClient) updateUser(userJSON []byte) {
 		logger.Info("user", "user listener notified")
 		userListener.OnUserUpdated(userJSON)
 	}
+}
+
+func (c *BloomClient) getBlockedUserSet() map[string]struct{} {
+	userIDs, err := c.database.GetBlockedUsers()
+	if err != nil {
+		logger.Warn("user", "blocked users load failed", "error", err)
+		return nil
+	}
+
+	set := make(map[string]struct{}, len(userIDs))
+	for _, userID := range userIDs {
+		set[userID] = struct{}{}
+	}
+
+	return set
+}
+
+func (c *BloomClient) applyUserBlockState(user *domain.User) {
+	if user == nil {
+		return
+	}
+
+	set := c.getBlockedUserSet()
+	_, user.IsBlocked = set[user.ID]
+}
+
+func (c *BloomClient) applyUsersBlockState(users []domain.User) {
+	set := c.getBlockedUserSet()
+	for i := range users {
+		_, users[i].IsBlocked = set[users[i].ID]
+	}
+}
+
+func (c *BloomClient) syncRemoteBlockedUsers(ctx context.Context) error {
+	users, err := c.userManager.GetBlocked(ctx)
+	if err != nil {
+		return err
+	}
+
+	userIDs := make([]string, 0, len(users))
+	for _, user := range users {
+		userIDs = append(userIDs, user.ID)
+	}
+
+	return c.database.SyncBlockedUsers(userIDs)
+}
+
+func (c *BloomClient) refreshBlockedUsers() {
+	c.blockedSyncMu.Lock()
+	if c.blockedSyncRunning {
+		c.blockedSyncPending = true
+		c.blockedSyncMu.Unlock()
+		return
+	}
+	c.blockedSyncRunning = true
+	c.blockedSyncMu.Unlock()
+
+	go func() {
+		defer func() {
+			c.blockedSyncMu.Lock()
+			c.blockedSyncRunning = false
+			c.blockedSyncPending = false
+			c.blockedSyncMu.Unlock()
+		}()
+		defer c.recoverBackground("blocked-users-sync")
+
+		for {
+			ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+			err := c.syncRemoteBlockedUsers(ctx)
+			cancel()
+			if err != nil {
+				logger.Warn("user", "blocked users sync failed", "error", err)
+			}
+
+			c.notifyChatsUpdatedLocal()
+
+			c.blockedSyncMu.Lock()
+			if !c.blockedSyncPending {
+				c.blockedSyncMu.Unlock()
+				return
+			}
+			c.blockedSyncPending = false
+			c.blockedSyncMu.Unlock()
+		}
+	}()
 }
 
 func (c *BloomClient) RegisterUserListener(listener UserListener) {
@@ -419,6 +530,16 @@ func (c *BloomClient) GetBlockedUsers(token *CancelToken) ([]byte, error) {
 		users = []domain.User{}
 	}
 
+	userIDs := make([]string, 0, len(users))
+	for i := range users {
+		userIDs = append(userIDs, users[i].ID)
+		users[i].IsBlocked = true
+	}
+	if err := c.database.SyncBlockedUsers(userIDs); err != nil {
+		logger.Warn("user", "blocked users sync failed", "error", err)
+	}
+	c.notifyChatsUpdatedLocal()
+
 	usersJSON, err := json.Marshal(users)
 	if err != nil {
 		logger.Error("user", "blocked users marshal failed", "error", err)
@@ -428,6 +549,36 @@ func (c *BloomClient) GetBlockedUsers(token *CancelToken) ([]byte, error) {
 	logger.Success("user", "blocked users loaded", "count", len(users))
 
 	return usersJSON, nil
+}
+
+func (c *BloomClient) IsUserBlocked(token *CancelToken, userID string) ([]byte, error) {
+	logger.Info("user", "loading user block state", "user_id", userID)
+
+	if userID == "" {
+		logger.Warn("user", "user block state ignored", "reason", "user id is empty")
+		return json.Marshal(domain.UserBlockState{UserID: userID})
+	}
+
+	if err := c.syncRemoteBlockedUsers(token.context()); err != nil {
+		logger.Warn("user", "blocked users sync failed", "user_id", userID, "error", err)
+	}
+	c.notifyChatsUpdatedLocal()
+
+	blocked, err := c.database.IsUserBlocked(userID)
+	if err != nil {
+		logger.Error("user", "user block state load failed", "user_id", userID, "error", err)
+		return nil, err
+	}
+
+	stateJSON, err := json.Marshal(domain.UserBlockState{UserID: userID, IsBlocked: blocked})
+	if err != nil {
+		logger.Error("user", "user block state marshal failed", "user_id", userID, "error", err)
+		return nil, err
+	}
+
+	logger.Success("user", "user block state loaded", "user_id", userID, "is_blocked", blocked)
+
+	return stateJSON, nil
 }
 
 func (c *BloomClient) DeleteAccount(token *CancelToken) error {

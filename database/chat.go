@@ -14,7 +14,7 @@ import (
 )
 
 func (d *Database) SaveChat(chat domain.Chat, chatKey, syncKey []byte) error {
-	membersJSON, err := json.Marshal(chat.Members)
+	membersJSON, err := json.Marshal(stripUserBlockState(chat.Members))
 	if err != nil {
 		logger.Error("database", "chat members marshal failed", "chat_id", chat.ID, "error", err)
 		return err
@@ -110,7 +110,7 @@ func (d *Database) SaveChats(chats []domain.ChatWithKeys) error {
 	defer stmt.Close()
 
 	for _, chat := range chats {
-		membersJSON, err := json.Marshal(chat.Members)
+		membersJSON, err := json.Marshal(stripUserBlockState(chat.Members))
 		if err != nil {
 			logger.Error("database", "chat members marshal failed", "chat_id", chat.ID, "error", err)
 			return err
@@ -400,7 +400,7 @@ func (d *Database) GetChats(userID string) ([]domain.ChatWithKeys, error) {
 }
 
 func (d *Database) EditChatMembers(chatID int, newMembers []domain.User) error {
-	membersJSON, err := json.Marshal(newMembers)
+	membersJSON, err := json.Marshal(stripUserBlockState(&newMembers))
 	if err != nil {
 		logger.Error("database", "chat members marshal failed", "chat_id", chatID, "error", err)
 		return err
@@ -594,6 +594,20 @@ func (d *Database) DeleteChat(chatID int) error {
 		return err
 	}
 	return nil
+}
+
+func stripUserBlockState(users *[]domain.User) *[]domain.User {
+	if users == nil {
+		return nil
+	}
+
+	stripped := make([]domain.User, len(*users))
+	for i, user := range *users {
+		user.IsBlocked = false
+		stripped[i] = user
+	}
+
+	return &stripped
 }
 
 func (d *Database) HasPendingSends(chatID int) (bool, error) {

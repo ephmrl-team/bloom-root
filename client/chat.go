@@ -278,6 +278,21 @@ func getChatRecipient(chat *domain.Chat, memberID string) (*domain.User, error) 
 	return recipient, nil
 }
 
+func (c *BloomClient) getChatRecipient(chat *domain.Chat, memberID string) (*domain.User, error) {
+	return c.getChatRecipientWithBlockedUsers(chat, memberID, c.getBlockedUserSet())
+}
+
+func (c *BloomClient) getChatRecipientWithBlockedUsers(chat *domain.Chat, memberID string, blockedUsers map[string]struct{}) (*domain.User, error) {
+	recipient, err := getChatRecipient(chat, memberID)
+	if err != nil {
+		return nil, err
+	}
+
+	_, recipient.IsBlocked = blockedUsers[recipient.ID]
+
+	return recipient, nil
+}
+
 func (c *BloomClient) createChat(ctx context.Context, receiverUser *CreateChatRequest) (*ChatResponse, error) {
 	if receiverUser == nil {
 		logger.Warn("chat", "chat creation failed", "reason", "receiver request is nil")
@@ -360,6 +375,8 @@ func (c *BloomClient) createChat(ctx context.Context, receiverUser *CreateChatRe
 		}
 	}
 
+	c.applyUserBlockState(recipient)
+
 	recipientJSON, err := json.Marshal(recipient)
 	if err != nil {
 		logger.Error("chat", "chat creation failed", "chat_id", createdChat.ID, "error", err)
@@ -397,6 +414,8 @@ func (c *BloomClient) getChatsContext(ctx context.Context) (*[]ChatResponse, err
 	if err != nil {
 		return nil, err
 	}
+
+	blockedUsers := c.getBlockedUserSet()
 
 	userIdentity, err := mappers.ConvertCredentialsToUser(creds)
 	if err != nil {
@@ -464,7 +483,7 @@ func (c *BloomClient) getChatsContext(ctx context.Context) (*[]ChatResponse, err
 			c.setChatPresence(chat.ID, chat.Online, chat.LastSeenAt)
 		}
 
-		recipient, err := getChatRecipient(chat, creds.UserID)
+		recipient, err := c.getChatRecipientWithBlockedUsers(chat, creds.UserID, blockedUsers)
 		if err != nil {
 			logger.Warn("chat", "chat skipped", "chat_id", chat.ID, "error", err)
 			continue
@@ -603,7 +622,7 @@ func (c *BloomClient) getChatsContext(ctx context.Context) (*[]ChatResponse, err
 
 		chat.RawChat.PinnedAt = pinnedAtForChat(chat.RawChat, localChatsMap, id)
 
-		recipient, err := getChatRecipient(chat, creds.UserID)
+		recipient, err := c.getChatRecipientWithBlockedUsers(chat, creds.UserID, blockedUsers)
 		if err != nil {
 			logger.Warn("chat", "chat skipped", "chat_id", id, "user_id", creds.UserID, "error", err)
 			continue
@@ -898,6 +917,8 @@ func (c *BloomClient) getLocalChats() ([]ChatResponse, error) {
 		return nil, err
 	}
 
+	blockedUsers := c.getBlockedUserSet()
+
 	sort.SliceStable(chats, func(i, j int) bool {
 		left := &chats[i]
 		right := &chats[j]
@@ -931,9 +952,9 @@ func (c *BloomClient) getLocalChats() ([]ChatResponse, error) {
 	for i := range chats {
 		chat := &chats[i]
 
-		recipient, err := getChatRecipient(&domain.Chat{
+		recipient, err := c.getChatRecipientWithBlockedUsers(&domain.Chat{
 			RawChat: chat.RawChat,
-		}, creds.UserID)
+		}, creds.UserID, blockedUsers)
 		if err != nil {
 			logger.Warn("chat", "local chat skipped", "chat_id", chat.ID, "user_id", creds.UserID, "error", err)
 			continue
@@ -988,11 +1009,16 @@ func (c *BloomClient) getLocalChats() ([]ChatResponse, error) {
 }
 
 func (c *BloomClient) notifyChatsUpdated() {
+	c.refreshBlockedUsers()
+	c.notifyChatsUpdatedLocal()
+}
+
+func (c *BloomClient) notifyChatsUpdatedLocal() {
 	c.listenerMu.RLock()
 	listener := c.chatsListener
 	c.listenerMu.RUnlock()
 
-	if listener == nil {
+	if listener == nil || c.database == nil {
 		return
 	}
 

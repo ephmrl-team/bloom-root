@@ -12,6 +12,7 @@ type User struct {
 	EdPublicKey    string    `db:"ed_public_key" json:"ed448_public_key"`
 	Date           time.Time `db:"date" json:"date"`
 	CachedAt       time.Time `db:"cached_at" json:"-"`
+	IsBlocked      bool      `db:"-" json:"is_blocked"`
 }
 
 type EditUserRequest struct {
