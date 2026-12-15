@@ -119,12 +119,17 @@ func (c *BloomClient) RegisterChatsListener(listener ChatsListener) {
 
 	logger.Info("chat", "chats listener registered")
 
-	c.notifyChatsUpdated()
+	go func() {
+		defer c.recoverBackground("chats-listener-refresh")
+
+		c.notifyChatsUpdated()
+	}()
 }
 
 func (c *BloomClient) UnregisterChatsListener() {
 	c.listenerMu.Lock()
 	c.chatsListener = nil
+	c.hasLastChatsHash = false
 	c.listenerMu.Unlock()
 
 	logger.Info("chat", "chats listener unregistered")
@@ -1009,7 +1014,6 @@ func (c *BloomClient) getLocalChats() ([]ChatResponse, error) {
 }
 
 func (c *BloomClient) notifyChatsUpdated() {
-	c.refreshBlockedUsers()
 	c.notifyChatsUpdatedLocal()
 }
 
@@ -1046,6 +1050,8 @@ func (c *BloomClient) notifyChatsUpdatedLocal() {
 }
 
 func (c *BloomClient) syncRemoteChats(ctx context.Context) {
+	c.refreshBlockedUsers()
+
 	_, err := c.getChatsContext(ctx)
 	if err != nil {
 		logger.Error("chat", "chats sync failed", "error", err)

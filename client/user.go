@@ -445,7 +445,13 @@ func (c *BloomClient) RegisterUserListener(listener UserListener) {
 
 	logger.Info("user", "user listener registered")
 
-	c.GetOrFetchMe(nil)
+	go func() {
+		defer c.recoverBackground("user-listener-refresh")
+
+		if _, err := c.GetOrFetchMe(nil); err != nil {
+			logger.Warn("user", "current user refresh failed", "error", err)
+		}
+	}()
 }
 
 func (c *BloomClient) UnregisterUserListener() {
@@ -474,7 +480,7 @@ func (c *BloomClient) BlockUser(token *CancelToken, userID string) ([]byte, erro
 	if err := c.database.SetUserBlocked(state.UserID); err != nil {
 		logger.Warn("user", "blocked user save failed", "user_id", state.UserID, "error", err)
 	}
-	c.notifyChatsUpdated()
+	c.refreshBlockedUsers()
 
 	stateJSON, err := json.Marshal(state)
 	if err != nil {
@@ -505,7 +511,7 @@ func (c *BloomClient) UnblockUser(token *CancelToken, userID string) ([]byte, er
 	if err := c.database.DeleteUserBlocked(state.UserID); err != nil {
 		logger.Warn("user", "blocked user delete failed", "user_id", state.UserID, "error", err)
 	}
-	c.notifyChatsUpdated()
+	c.refreshBlockedUsers()
 
 	stateJSON, err := json.Marshal(state)
 	if err != nil {

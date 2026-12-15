@@ -66,7 +66,7 @@ func (c *BloomClient) Register(token *CancelToken) (*RegisterResult, error) {
 
 	rawRecoveryKeyHex := hex.EncodeToString(rawRecoveryKey)
 
-	c.saveCredentials(&domain.SavedCredentials{
+	err = c.saveCredentials(&domain.SavedCredentials{
 		UserID:         registerResponse.User.ID,
 		RawRecoveryKey: rawRecoveryKey,
 		MasterKey:      masterKey,
@@ -79,6 +79,10 @@ func (c *BloomClient) Register(token *CancelToken) (*RegisterResult, error) {
 		UserJSON:   userBytes,
 		Token:      registerResponse.Token,
 	})
+	if err != nil {
+		logger.Error("auth", "credentials save failed", "user_id", registerResponse.User.ID, "error", err)
+		return nil, err
+	}
 
 	if err := c.database.SaveUser(&registerResponse.User); err != nil {
 		logger.Error("auth", "user save failed", "user_id", registerResponse.User.ID, "error", err)
@@ -158,7 +162,7 @@ func (c *BloomClient) Login(token *CancelToken, rawRecoveryKey string) (*LoginRe
 		return nil, err
 	}
 
-	c.saveCredentials(&domain.SavedCredentials{
+	err = c.saveCredentials(&domain.SavedCredentials{
 		UserID:         finishLoginResult.User.ID,
 		RawRecoveryKey: rawRecoveryKeyBytes,
 		MasterKey:      masterKey,
@@ -171,6 +175,10 @@ func (c *BloomClient) Login(token *CancelToken, rawRecoveryKey string) (*LoginRe
 		UserJSON:   userBytes,
 		Token:      finishLoginResult.Token,
 	})
+	if err != nil {
+		logger.Error("auth", "credentials save failed", "user_id", finishLoginResult.User.ID, "error", err)
+		return nil, err
+	}
 
 	if err := c.database.SaveUser(&finishLoginResult.User); err != nil {
 		logger.Error("auth", "user save failed", "user_id", finishLoginResult.User.ID, "error", err)

@@ -5,6 +5,7 @@ import (
 	"errors"
 
 	"github.com/ephmrl-team/bloom-root/domain"
+	"github.com/ephmrl-team/bloom-root/logger"
 	"github.com/slipe-fun/skid-v4/pkg/identity"
 )
 
@@ -55,7 +56,8 @@ func (m *MessageManager) GetMessages(
 			recipientIdentity,
 		)
 		if err != nil {
-			return nil, err
+			logger.Warn("message", "message decrypt failed", "chat_id", chatID, "message_id", (*messages)[i].ID, "error", err)
+			continue
 		}
 
 		result = append(result, *message)
@@ -106,10 +108,10 @@ func (m *MessageManager) GetThreadMessages(
 			recipientIdentity,
 		)
 		if err != nil {
-			return nil, err
+			logger.Warn("message", "thread root decrypt failed", "chat_id", chatID, "message_id", thread.Root.ID, "error", err)
+		} else {
+			result.Messages = append(result.Messages, *root)
 		}
-
-		result.Messages = append(result.Messages, *root)
 	}
 
 	for i := range thread.Replies {
@@ -121,7 +123,8 @@ func (m *MessageManager) GetThreadMessages(
 			recipientIdentity,
 		)
 		if err != nil {
-			return nil, err
+			logger.Warn("message", "thread reply decrypt failed", "chat_id", chatID, "message_id", thread.Replies[i].ID, "error", err)
+			continue
 		}
 
 		result.Messages = append(result.Messages, *reply)

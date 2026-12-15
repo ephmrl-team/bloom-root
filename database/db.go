@@ -311,6 +311,58 @@ func NewDatabase(encryptionKey []byte, storagePath string) (*Database, error) {
 		logger.Info("database", "database schema migrated")
 	}
 
+	rows, err = db.Query(`
+		SELECT 1
+		FROM pragma_table_info('chats')
+		WHERE name = 'peer_last_read_message_id'
+	`)
+	if err != nil {
+		db.Close()
+		logger.Error("database", "database schema inspection failed", "error", err)
+		return nil, fmt.Errorf("failed to inspect chats schema: %w", err)
+	}
+	hasPeerLastReadMessageID := rows.Next()
+	rows.Close()
+
+	if !hasPeerLastReadMessageID {
+		if _, err := db.Exec(`
+			ALTER TABLE chats
+			ADD COLUMN peer_last_read_message_id INTEGER NOT NULL DEFAULT 0
+		`); err != nil {
+			db.Close()
+			logger.Error("database", "database schema migration failed", "error", err)
+			return nil, fmt.Errorf("failed to add peer_last_read_message_id: %w", err)
+		}
+
+		logger.Info("database", "database schema migrated")
+	}
+
+	rows, err = db.Query(`
+		SELECT 1
+		FROM pragma_table_info('chats')
+		WHERE name = 'peer_last_read_at'
+	`)
+	if err != nil {
+		db.Close()
+		logger.Error("database", "database schema inspection failed", "error", err)
+		return nil, fmt.Errorf("failed to inspect chats schema: %w", err)
+	}
+	hasPeerLastReadAt := rows.Next()
+	rows.Close()
+
+	if !hasPeerLastReadAt {
+		if _, err := db.Exec(`
+			ALTER TABLE chats
+			ADD COLUMN peer_last_read_at DATETIME
+		`); err != nil {
+			db.Close()
+			logger.Error("database", "database schema migration failed", "error", err)
+			return nil, fmt.Errorf("failed to add peer_last_read_at: %w", err)
+		}
+
+		logger.Info("database", "database schema migrated")
+	}
+
 	logger.Success("database", "database opened")
 
 	return &Database{db: db}, nil

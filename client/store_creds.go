@@ -223,6 +223,10 @@ func (c *BloomClient) ClearCredentials() {
 	c.threadReached = make(map[int]threadReachedState)
 	c.threadReachedMu.Unlock()
 
+	c.listenerMu.Lock()
+	c.hasLastChatsHash = false
+	c.listenerMu.Unlock()
+
 	var clearErrs []error
 
 	c.sessionMu.Lock()

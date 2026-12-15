@@ -343,6 +343,11 @@ func (d *Database) GetChats(userID string) ([]domain.ChatWithKeys, error) {
 			return nil, err
 		}
 
+		if pinnedAt.Valid {
+			at := pinnedAt.Time.UTC()
+			chat.PinnedAt = &at
+		}
+
 		chatWithKeys := domain.ChatWithKeys{
 			RawChat:               chat,
 			ChatKey:               chatKeyBytes,
@@ -360,11 +365,6 @@ func (d *Database) GetChats(userID string) ([]domain.ChatWithKeys, error) {
 		if peerLastReadAt.Valid {
 			at := peerLastReadAt.Time.UTC()
 			chatWithKeys.PeerLastReadAt = &at
-		}
-
-		if pinnedAt.Valid {
-			at := pinnedAt.Time.UTC()
-			chat.PinnedAt = &at
 		}
 
 		chats = append(chats, chatWithKeys)
