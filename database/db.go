@@ -109,8 +109,15 @@ func NewDatabase(encryptionKey []byte, storagePath string) (*Database, error) {
 	    chat_id INTEGER PRIMARY KEY,
 	    oldest_contiguous_id INTEGER NOT NULL DEFAULT 0,
 	    newest_contiguous_id INTEGER NOT NULL DEFAULT 0,
+	    last_deletion_id INTEGER NOT NULL DEFAULT 0,
 
 	    FOREIGN KEY (chat_id) REFERENCES chats(id) ON DELETE CASCADE
+	);
+
+	CREATE TABLE IF NOT EXISTS chat_deletions (
+	    chat_id INTEGER PRIMARY KEY,
+	    last_message_id INTEGER NOT NULL DEFAULT 0,
+	    deleted_at DATETIME NOT NULL
 	);
 
 	CREATE TABLE IF NOT EXISTS pending_sends (
@@ -168,6 +175,32 @@ func NewDatabase(encryptionKey []byte, storagePath string) (*Database, error) {
 			db.Close()
 			logger.Error("database", "database schema migration failed", "error", err)
 			return nil, fmt.Errorf("failed to add newest_contiguous_id: %w", err)
+		}
+
+		logger.Info("database", "database schema migrated")
+	}
+
+	rows, err = db.Query(`
+		SELECT 1
+		FROM pragma_table_info('chat_sync_states')
+		WHERE name = 'last_deletion_id'
+	`)
+	if err != nil {
+		db.Close()
+		logger.Error("database", "database schema inspection failed", "error", err)
+		return nil, fmt.Errorf("failed to inspect chat_sync_states schema: %w", err)
+	}
+	hasLastDeletionID := rows.Next()
+	rows.Close()
+
+	if !hasLastDeletionID {
+		if _, err := db.Exec(`
+			ALTER TABLE chat_sync_states
+			ADD COLUMN last_deletion_id INTEGER NOT NULL DEFAULT 0
+		`); err != nil {
+			db.Close()
+			logger.Error("database", "database schema migration failed", "error", err)
+			return nil, fmt.Errorf("failed to add last_deletion_id: %w", err)
 		}
 
 		logger.Info("database", "database schema migrated")
@@ -414,6 +447,7 @@ func (d *Database) ClearAll() error {
 		"pending_sends",
 		"messages",
 		"chat_sync_states",
+		"chat_deletions",
 		"chats",
 		"blocked_users",
 		"users",

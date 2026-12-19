@@ -338,6 +338,16 @@ func (c *BloomClient) connectAndListen(ctx context.Context, url string) error {
 				}
 
 				c.handleMessageSeenEvent(&event)
+			case "message.deleted":
+				logger.Info("websocket", "message.deleted received", "endpoint", endpoint)
+
+				var event domain.MessageDeletedEvent
+				if err := json.Unmarshal(message, &event); err != nil {
+					logger.Warn("websocket", "message.deleted unmarshal failed", "endpoint", endpoint, "error", err)
+					continue
+				}
+
+				c.handleMessageDeletedEvent(&event)
 			case "chat.mute":
 				logger.Info("websocket", "chat.mute received", "endpoint", endpoint)
 
@@ -714,6 +724,15 @@ func (c *BloomClient) handleNewMessageEvent(messageEvent *MessageNewEvent) {
 	c.notifyChatsUpdated()
 }
 
+func (c *BloomClient) handleMessageDeletedEvent(event *domain.MessageDeletedEvent) {
+	if event == nil || event.ChatID == 0 || len(event.MessageIDs) == 0 {
+		logger.Warn("websocket", "message.deleted ignored", "reason", "invalid event")
+		return
+	}
+
+	c.applyMessageDeletedEvent(event)
+}
+
 func (c *BloomClient) handleMessageSeenEvent(messageSeenEvent *MessageSeenEvent) {
 	if messageSeenEvent == nil || messageSeenEvent.ChatID == 0 || len(messageSeenEvent.Messages) == 0 {
 		logger.Warn("websocket", "message.seen ignored", "reason", "invalid event")
@@ -827,7 +846,7 @@ func (c *BloomClient) handleChatDeletedEvent(event *ChatDeletedEvent) {
 		return
 	}
 
-	if err := c.database.DeleteChat(event.ChatID); err != nil {
+	if err := c.database.DeleteChatForSelf(event.ChatID); err != nil {
 		logger.Warn("websocket", "chat delete failed", "chat_id", event.ChatID, "error", err)
 		return
 	}

@@ -5,10 +5,12 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"sort"
 	"time"
 
+	"github.com/ephmrl-team/bloom-root/api"
 	"github.com/ephmrl-team/bloom-root/domain"
 	"github.com/ephmrl-team/bloom-root/logger"
 	"github.com/ephmrl-team/bloom-root/mappers"
@@ -429,12 +431,18 @@ func (c *BloomClient) getChatsContext(ctx context.Context) (*[]ChatResponse, err
 
 	chats, err := c.chatManager.GetChats(ctx)
 	if err != nil {
-		logger.Error("chat", "remote chats load failed", "error", err)
-		return nil, err
+		var apiErr *api.ApiError
+		if errors.As(err, &apiErr) && apiErr.Code == "not_found" {
+			empty := []domain.Chat{}
+			chats = &empty
+		} else {
+			logger.Error("chat", "remote chats load failed", "error", err)
+			return nil, err
+		}
 	}
 	if chats == nil {
-		logger.Info("chat", "remote chats loaded", "count", 0)
-		return &[]ChatResponse{}, nil
+		empty := []domain.Chat{}
+		chats = &empty
 	}
 
 	logger.Info("chat", "remote chats loaded", "count", len(*chats))
@@ -454,6 +462,8 @@ func (c *BloomClient) getChatsContext(ctx context.Context) (*[]ChatResponse, err
 		chatsSlice[i].RawChat.PinnedAt = pinnedAtForChat(chatsSlice[i].RawChat, localChatsMap, chatsSlice[i].ID)
 		c.savePeerReadState(chatsSlice[i].ID, chatsSlice[i].PeerReadState)
 	}
+
+	c.syncChatsMessageDeletions(ctx, chatsSlice, localChatsMap, creds.UserID)
 
 	var result []ChatResponse
 	var ids []int
@@ -782,7 +792,7 @@ func (c *BloomClient) getChatsContext(ctx context.Context) (*[]ChatResponse, err
 		if err != nil || pending {
 			continue
 		}
-		if err := c.database.DeleteChat(localChat.ID); err != nil {
+		if err := c.database.DeleteChatForSelf(localChat.ID); err != nil {
 			logger.Warn("chat", "ghost chat delete failed", "chat_id", localChat.ID, "error", err)
 			continue
 		}
@@ -821,6 +831,57 @@ func (c *BloomClient) getChatsContext(ctx context.Context) (*[]ChatResponse, err
 	logger.Success("chat", "chats loaded", "count", len(result))
 
 	return &result, nil
+}
+
+func (c *BloomClient) syncChatsMessageDeletions(ctx context.Context, chats []domain.Chat, localChatsMap map[int]domain.ChatWithKeys, userID string) {
+	changed := false
+
+	for i := range chats {
+		chat := &chats[i]
+		lc, exists := localChatsMap[chat.ID]
+		if !exists {
+			continue
+		}
+
+		localLastID := 0
+		if lc.LastMessage != nil {
+			localLastID = lc.LastMessage.ID
+		}
+		remoteLastID := 0
+		if chat.EncryptedLastMessage != nil {
+			remoteLastID = chat.EncryptedLastMessage.ID
+		}
+		localReadID := 0
+		if lc.LastReadMessage != nil {
+			localReadID = lc.LastReadMessage.ID
+		}
+		remoteReadID := 0
+		if chat.EncryptedLastReadMessage != nil {
+			remoteReadID = chat.EncryptedLastReadMessage.ID
+		}
+
+		if localLastID > remoteLastID || localReadID > remoteReadID {
+			c.syncMessageDeletions(ctx, chat.ID)
+			changed = true
+		}
+	}
+
+	if !changed {
+		return
+	}
+
+	localChats, err := c.database.GetChats(userID)
+	if err != nil {
+		logger.Warn("chat", "local chats reload failed", "error", err)
+		return
+	}
+
+	for id := range localChatsMap {
+		delete(localChatsMap, id)
+	}
+	for _, lc := range localChats {
+		localChatsMap[lc.ID] = lc
+	}
 }
 
 func (c *BloomClient) getChatContext(ctx context.Context, chatID int, userID string) (*domain.ChatWithKeys, error) {

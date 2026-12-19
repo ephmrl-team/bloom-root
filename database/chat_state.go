@@ -80,3 +80,40 @@ func (d *Database) SetChatNewestContiguousID(chatID, newestContiguousID int) err
 
 	return nil
 }
+
+func (d *Database) GetChatLastDeletionID(chatID int) (int, error) {
+	row := d.db.QueryRow(`
+		SELECT last_deletion_id
+		FROM chat_sync_states
+		WHERE chat_id = ?
+	`, chatID)
+
+	var lastDeletionID int
+
+	if err := row.Scan(&lastDeletionID); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return 0, nil
+		}
+		logger.Error("database", "chat deletion state load failed", "chat_id", chatID, "error", err)
+		return 0, err
+	}
+
+	return lastDeletionID, nil
+}
+
+func (d *Database) SetChatLastDeletionID(chatID, lastDeletionID int) error {
+	_, err := d.db.Exec(`
+		INSERT INTO chat_sync_states (chat_id, last_deletion_id)
+		VALUES (?, ?)
+		ON CONFLICT(chat_id) DO UPDATE SET
+			last_deletion_id = excluded.last_deletion_id
+	`, chatID, lastDeletionID)
+	if err != nil {
+		logger.Error("database", "chat deletion state save failed", "chat_id", chatID, "last_deletion_id", lastDeletionID, "error", err)
+		return err
+	}
+
+	logger.Info("database", "chat deletion state saved", "chat_id", chatID, "last_deletion_id", lastDeletionID)
+
+	return nil
+}

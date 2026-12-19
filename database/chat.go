@@ -276,6 +276,17 @@ func (d *Database) GetChats(userID string) ([]domain.ChatWithKeys, error) {
 		SELECT id, members, handshake, chat_key, sync_key, last_read_message_id, last_read_at,
 		       peer_last_read_message_id, peer_last_read_at, unread_count, is_muted, is_pinned, pinned_at, created_at
 		FROM chats
+		WHERE NOT EXISTS (
+			SELECT 1
+			FROM chat_deletions d
+			WHERE d.chat_id = chats.id
+			  AND NOT EXISTS (
+				SELECT 1
+				FROM messages m
+				WHERE m.chat_id = chats.id
+				  AND m.id > d.last_message_id
+			  )
+		)
 	`)
 	if err != nil {
 		logger.Error("database", "chats load failed", "error", err)

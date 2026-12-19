@@ -548,6 +548,8 @@ func (c *BloomClient) loadMessages(token *CancelToken, sourceType string, chatID
 
 	logger.Info("message", "loading messages", "chat_id", chatID, "source", sourceType, "before_id", beforeID)
 
+	c.syncMessageDeletions(token.context(), chatID)
+
 	if sourceType == "storage" {
 		messages, err := c.loadMessagesFromStorage(chatID, beforeID)
 		if err != nil {
@@ -612,6 +614,8 @@ func (c *BloomClient) syncMessages(token *CancelToken, chatID, afterID int) ([]d
 	}
 
 	logger.Info("message", "syncing messages", "chat_id", chatID, "after_id", afterID)
+
+	c.syncMessageDeletions(token.context(), chatID)
 
 	if afterID <= 0 {
 		messages, err := c.loadInitialMessages(token.context(), chatID)
@@ -684,6 +688,8 @@ func (c *BloomClient) LoadThreadMessages(token *CancelToken, chatID, messageID, 
 	if count <= 0 {
 		count = 20
 	}
+
+	c.syncMessageDeletions(ctx, chatID)
 
 	chat, userIdentity, recipientIdentity, err := c.getChatMessageContext(ctx, chatID)
 	if err != nil {

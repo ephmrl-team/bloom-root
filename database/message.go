@@ -849,3 +849,90 @@ func (d *Database) populateReplies(messages []domain.Message) error {
 
 	return nil
 }
+
+func (d *Database) DeleteMessage(chatID, messageID int, userID string) (bool, error) {
+	if d == nil || d.db == nil {
+		return false, fmt.Errorf("database is not initialized")
+	}
+
+	tx, err := d.db.Begin()
+	if err != nil {
+		logger.Error("database", "message delete transaction failed", "chat_id", chatID, "message_id", messageID, "error", err)
+		return false, err
+	}
+	defer tx.Rollback()
+
+	var authorID string
+	err = tx.QueryRow(`
+		SELECT author_id
+		FROM messages
+		WHERE id = ?
+		  AND chat_id = ?
+	`, messageID, chatID).Scan(&authorID)
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return false, nil
+		}
+		logger.Error("database", "message delete lookup failed", "chat_id", chatID, "message_id", messageID, "error", err)
+		return false, err
+	}
+
+	var lastReadMessageID, unreadCount int
+	err = tx.QueryRow(`
+		SELECT last_read_message_id, unread_count
+		FROM chats
+		WHERE id = ?
+	`, chatID).Scan(&lastReadMessageID, &unreadCount)
+	if err != nil {
+		logger.Error("database", "message delete chat state load failed", "chat_id", chatID, "message_id", messageID, "error", err)
+		return false, err
+	}
+
+	wasUnread := messageID > lastReadMessageID && authorID != userID
+
+	if _, err := tx.Exec(`
+		DELETE FROM messages
+		WHERE id = ?
+		  AND chat_id = ?
+	`, messageID, chatID); err != nil {
+		logger.Error("database", "message delete failed", "chat_id", chatID, "message_id", messageID, "error", err)
+		return false, err
+	}
+
+	if lastReadMessageID == messageID {
+		var previousMessageID int
+		if err := tx.QueryRow(`
+			SELECT COALESCE(MAX(id), 0)
+			FROM messages
+			WHERE chat_id = ?
+			  AND id < ?
+		`, chatID, messageID).Scan(&previousMessageID); err != nil {
+			logger.Error("database", "message delete previous read lookup failed", "chat_id", chatID, "message_id", messageID, "error", err)
+			return false, err
+		}
+		lastReadMessageID = previousMessageID
+	}
+
+	if wasUnread && unreadCount > 0 {
+		unreadCount--
+	}
+
+	if _, err := tx.Exec(`
+		UPDATE chats
+		SET last_read_message_id = ?,
+		    unread_count = ?
+		WHERE id = ?
+	`, lastReadMessageID, unreadCount, chatID); err != nil {
+		logger.Error("database", "message delete chat state save failed", "chat_id", chatID, "message_id", messageID, "error", err)
+		return false, err
+	}
+
+	if err := tx.Commit(); err != nil {
+		logger.Error("database", "message delete commit failed", "chat_id", chatID, "message_id", messageID, "error", err)
+		return false, err
+	}
+
+	logger.Info("database", "message deleted", "chat_id", chatID, "message_id", messageID, "unread_count", unreadCount)
+
+	return true, nil
+}

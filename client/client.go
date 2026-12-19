@@ -48,6 +48,10 @@ type MessagesSeenListener interface {
 	OnMessagesSeen(messagesSeenJSON []byte)
 }
 
+type MessagesDeletedListener interface {
+	OnMessagesDeleted(messagesDeletedJSON []byte)
+}
+
 type TypingListener interface {
 	OnTypingUpdated(typingJSON []byte)
 }
@@ -91,6 +95,7 @@ type BloomClient struct {
 	chatsListener           ChatsListener
 	messagesListener        MessagesListener
 	messagesSeenListener    MessagesSeenListener
+	messagesDeletedListener MessagesDeletedListener
 	typingListener          TypingListener
 	userListener            UserListener
 	reconnectListener       ReconnectListener

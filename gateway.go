@@ -7,6 +7,7 @@ typedef void (*chats_callback_t)(const char* json_data);
 typedef void (*user_callback_t)(const char* json_data);
 typedef void (*messages_callback_t)(const char* json_data);
 typedef void (*messages_seen_callback_t)(const char* json_data);
+typedef void (*messages_deleted_callback_t)(const char* json_data);
 typedef void (*typing_callback_t)(const char* json_data);
 typedef void (*error_callback_t)(const char* json_data);
 
@@ -29,6 +30,12 @@ static inline void call_messages_callback(messages_callback_t cb, const char* js
 }
 
 static inline void call_messages_seen_callback(messages_seen_callback_t cb, const char* json_data) {
+    if (cb != NULL) {
+        cb(json_data);
+    }
+}
+
+static inline void call_messages_deleted_callback(messages_deleted_callback_t cb, const char* json_data) {
     if (cb != NULL) {
         cb(json_data);
     }
@@ -383,6 +390,22 @@ func UnpinChat(chatID C.int) *C.char {
 	return C.CString(string(res))
 }
 
+//export DeleteChat
+func DeleteChat(chatID C.int, scope *C.char) *C.char {
+	if globalClient == nil {
+		return notInitializedJSON()
+	}
+	goScope := ""
+	if scope != nil {
+		goScope = C.GoString(scope)
+	}
+	res, err := globalClient.DeleteChat(nil, int(chatID), goScope)
+	if err != nil {
+		return makeErrorJSON(err)
+	}
+	return C.CString(string(res))
+}
+
 //export OpenChat
 func OpenChat(chatID C.int) *C.char {
 	if globalClient == nil {
@@ -452,6 +475,22 @@ func MarkMessagesSeen(chatID C.int, messageIDsJSON *C.char) *C.char {
 		return makeErrorJSON(err)
 	}
 	res, err := globalClient.MarkMessagesSeen(nil, int(chatID), messageIDs)
+	if err != nil {
+		return makeErrorJSON(err)
+	}
+	return C.CString(string(res))
+}
+
+//export DeleteMessage
+func DeleteMessage(messageID C.int, scope *C.char) *C.char {
+	if globalClient == nil {
+		return notInitializedJSON()
+	}
+	goScope := ""
+	if scope != nil {
+		goScope = C.GoString(scope)
+	}
+	res, err := globalClient.DeleteMessage(nil, int(messageID), goScope)
 	if err != nil {
 		return makeErrorJSON(err)
 	}
@@ -688,6 +727,30 @@ func RegisterMessagesSeenCallback(cb C.messages_seen_callback_t) {
 func UnregisterMessagesSeenCallback() {
 	if globalClient != nil {
 		globalClient.UnregisterMessagesSeenListener()
+	}
+}
+
+type cgoMessagesDeletedListener struct {
+	callback C.messages_deleted_callback_t
+}
+
+func (l *cgoMessagesDeletedListener) OnMessagesDeleted(messagesDeletedJSON []byte) {
+	cStr := C.CString(string(messagesDeletedJSON))
+	defer C.free(unsafe.Pointer(cStr))
+	C.call_messages_deleted_callback(l.callback, cStr)
+}
+
+//export RegisterMessagesDeletedCallback
+func RegisterMessagesDeletedCallback(cb C.messages_deleted_callback_t) {
+	if globalClient != nil {
+		globalClient.RegisterMessagesDeletedListener(&cgoMessagesDeletedListener{callback: cb})
+	}
+}
+
+//export UnregisterMessagesDeletedCallback
+func UnregisterMessagesDeletedCallback() {
+	if globalClient != nil {
+		globalClient.UnregisterMessagesDeletedListener()
 	}
 }
 
