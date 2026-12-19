@@ -149,3 +149,49 @@ func Send[Req any, Resp any](ctx context.Context, c *Client, method, path string
 
 	return &respData, nil
 }
+
+func SendNoContent[Req any](ctx context.Context, c *Client, method, path string, body *Req) error {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	if _, ok := ctx.Deadline(); !ok {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(ctx, defaultRequestTimeout)
+		defer cancel()
+	}
+
+	startedAt := time.Now()
+	req := c.httpClient.R().SetContext(ctx)
+
+	if method == http.MethodGet {
+		req.SetRetryCount(defaultRetryCount)
+	}
+
+	if body != nil {
+		req.SetBody(body)
+	}
+
+	var apiError ApiError
+
+	resp, err := req.
+		SetResultError(&apiError).
+		Execute(method, path)
+
+	if err != nil {
+		logger.Error("api", "request failed", "method", method, "path", requestPath(path), "duration", time.Since(startedAt), "error", err)
+		return fmt.Errorf("network error: %w", err)
+	}
+
+	if resp.IsStatusFailure() {
+		if apiError.Code != "" {
+			logger.Warn("api", "request failed", "method", method, "path", requestPath(path), "status", resp.StatusCode(), "duration", time.Since(startedAt), "code", apiError.Code, "message", apiError.Message)
+			return &apiError
+		}
+		logger.Warn("api", "request failed", "method", method, "path", requestPath(path), "status", resp.StatusCode(), "duration", time.Since(startedAt))
+		return fmt.Errorf("http error %d: %s", resp.StatusCode(), resp.String())
+	}
+
+	logger.Info("api", "request completed", "method", method, "path", requestPath(path), "status", resp.StatusCode(), "duration", time.Since(startedAt))
+
+	return nil
+}

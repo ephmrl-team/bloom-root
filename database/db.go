@@ -135,6 +135,12 @@ func NewDatabase(encryptionKey []byte, storagePath string) (*Database, error) {
 	CREATE INDEX IF NOT EXISTS idx_pending_sends_created_at
 	    ON pending_sends(created_at);
 
+	CREATE TABLE IF NOT EXISTS media_keys (
+	    file_id TEXT PRIMARY KEY,
+	    file_key TEXT NOT NULL,
+	    created_at DATETIME NOT NULL
+	);
+
 	CREATE INDEX IF NOT EXISTS idx_messages_chat_id_id
 	    ON messages(chat_id, id);
 
@@ -445,6 +451,7 @@ func (d *Database) ClearAll() error {
 
 	for _, table := range []string{
 		"pending_sends",
+		"media_keys",
 		"messages",
 		"chat_sync_states",
 		"chat_deletions",

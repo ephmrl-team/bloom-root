@@ -27,6 +27,8 @@ func (c *BloomClient) loadMessagesFromStorage(chatID, beforeID int) ([]domain.De
 
 	logger.Success("message", "messages loaded from storage", "chat_id", chatID, "before_id", beforeID, "count", len(messagesFromStorage))
 
+	c.storeMediaKeysFromMessages(messagesFromStorage)
+
 	return mappers.MapDomainMessagesToDecrypted(messagesFromStorage), nil
 }
 
@@ -412,12 +414,19 @@ func (c *BloomClient) sendMessageOnce(ctx context.Context, chatID int, replyToID
 
 	c.notifyChatsUpdated()
 
+	c.storeMediaKeysFromContent([]byte(content))
+	if message.ReplyToMessage != nil {
+		c.storeMediaKeysFromContent(message.ReplyToMessage.Content)
+	}
+
 	var replyTo *domain.DecryptedMessage
 	if message.ReplyToMessage != nil {
+		replyContent, replyAttachments := mappers.DecodeMessageContent(message.ReplyToMessage.Content)
 		replyTo = &domain.DecryptedMessage{
 			ID:              message.ReplyToMessage.ID,
 			ChatID:          chatID,
-			Content:         string(message.ReplyToMessage.Content),
+			Content:         replyContent,
+			Attachments:     replyAttachments,
 			AuthorID:        message.ReplyToMessage.AuthorID,
 			Timestamp:       message.ReplyToMessage.Timestamp,
 			CreatedAt:       message.ReplyToMessage.CreatedAt,
@@ -427,13 +436,16 @@ func (c *BloomClient) sendMessageOnce(ctx context.Context, chatID int, replyToID
 		}
 	}
 
+	messageContent, messageAttachments := mappers.DecodeMessageContent([]byte(content))
+
 	logger.Success("message", "message sent", "chat_id", chatID, "message_id", message.ID, "author_id", userIdentity.ID, "reply_id", replyToValue(replyToID))
 
 	return &domain.DecryptedMessageWithReply{
 		DecryptedMessage: domain.DecryptedMessage{
 			ID:              message.ID,
 			ChatID:          chatID,
-			Content:         content,
+			Content:         messageContent,
+			Attachments:     messageAttachments,
 			AuthorID:        userIdentity.ID,
 			Timestamp:       message.Timestamp,
 			CreatedAt:       message.CreatedAt,
@@ -775,6 +787,8 @@ func (c *BloomClient) LoadThreadMessages(token *CancelToken, chatID, messageID, 
 	sort.SliceStable(messages, func(i, j int) bool {
 		return messages[i].ID < messages[j].ID
 	})
+
+	c.storeMediaKeysFromMessages(messages)
 
 	decrypted := mappers.MapDomainMessagesToDecrypted(messages)
 	c.applyPeerSeen(chatID, decrypted)

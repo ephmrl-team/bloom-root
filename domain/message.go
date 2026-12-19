@@ -150,15 +150,16 @@ type PendingSend struct {
 }
 
 type DecryptedMessage struct {
-	ID              int         `json:"id"`
-	ChatID          int         `json:"chat_id"`
-	Content         string      `json:"content"`
-	AuthorID        string      `json:"author_id"`
-	Timestamp       int64       `json:"timestamp"`
-	CreatedAt       time.Time   `json:"created_at"`
-	ThreadRootID    *int        `json:"thread_root_id,omitempty"`
-	Thread          *ThreadInfo `json:"thread,omitempty"`
-	ClientMessageID string      `json:"client_message_id,omitempty"`
+	ID              int               `json:"id"`
+	ChatID          int               `json:"chat_id"`
+	Content         string            `json:"content"`
+	Attachments     []MediaAttachment `json:"attachments,omitempty"`
+	AuthorID        string            `json:"author_id"`
+	Timestamp       int64             `json:"timestamp"`
+	CreatedAt       time.Time         `json:"created_at"`
+	ThreadRootID    *int              `json:"thread_root_id,omitempty"`
+	Thread          *ThreadInfo       `json:"thread,omitempty"`
+	ClientMessageID string            `json:"client_message_id,omitempty"`
 }
 
 type DecryptedMessageWithReply struct {

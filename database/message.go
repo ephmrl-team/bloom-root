@@ -89,6 +89,8 @@ func saveMessageTx(tx *sql.Tx, message *domain.Message) error {
 		if err != nil {
 			return err
 		}
+
+		saveMediaKeysTx(tx, message.ReplyToMessage.Content)
 	}
 
 	if message.ReplyTo != nil && message.ReplyToMessage == nil {
@@ -142,6 +144,8 @@ func saveMessageTx(tx *sql.Tx, message *domain.Message) error {
 	if err != nil {
 		return err
 	}
+
+	saveMediaKeysTx(tx, message.Content)
 
 	return nil
 }

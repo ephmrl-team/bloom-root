@@ -2,11 +2,35 @@ package mappers
 
 import (
 	"encoding/base64"
+	"encoding/json"
 	"time"
 
 	"github.com/ephmrl-team/bloom-root/domain"
 	"github.com/slipe-fun/skid-v4/pkg/messages"
 )
+
+func ParseMediaEnvelope(content []byte) (*domain.MediaEnvelope, bool) {
+	var envelope domain.MediaEnvelope
+	if err := json.Unmarshal(content, &envelope); err != nil {
+		return nil, false
+	}
+	if envelope.Type != domain.MediaEnvelopeType || envelope.Version != domain.MediaEnvelopeVersion || len(envelope.Attachments) == 0 {
+		return nil, false
+	}
+	return &envelope, true
+}
+
+func DecodeMessageContent(content []byte) (string, []domain.MediaAttachment) {
+	envelope, ok := ParseMediaEnvelope(content)
+	if !ok {
+		return string(content), nil
+	}
+	attachments := make([]domain.MediaAttachment, 0, len(envelope.Attachments))
+	for i := range envelope.Attachments {
+		attachments = append(attachments, envelope.Attachments[i].MediaAttachment)
+	}
+	return envelope.Text, attachments
+}
 
 func ConvertRawMessageToEncryptedMessage(ciphertext, nonce, salt, version string) (*messages.EncryptedMessage, error) {
 	versionBytes, err := base64.StdEncoding.DecodeString(version)
@@ -47,11 +71,13 @@ func MapDomainMessageToDecrypted(msg *domain.Message) domain.DecryptedMessageWit
 		timestamp = createdAt.UnixMilli()
 	}
 
+	content, attachments := DecodeMessageContent(msg.Content)
 	decrypted := domain.DecryptedMessageWithReply{
 		DecryptedMessage: domain.DecryptedMessage{
 			ID:              msg.ID,
 			ChatID:          msg.ChatID,
-			Content:         string(msg.Content),
+			Content:         content,
+			Attachments:     attachments,
 			AuthorID:        msg.AuthorID,
 			Timestamp:       timestamp,
 			CreatedAt:       createdAt,
@@ -71,10 +97,12 @@ func MapDomainMessageToDecrypted(msg *domain.Message) domain.DecryptedMessageWit
 			replyTimestamp = replyCreatedAt.UnixMilli()
 		}
 
+		replyContent, replyAttachments := DecodeMessageContent(msg.ReplyToMessage.Content)
 		decrypted.ReplyTo = &domain.DecryptedMessage{
 			ID:              msg.ReplyToMessage.ID,
 			ChatID:          msg.ChatID,
-			Content:         string(msg.ReplyToMessage.Content),
+			Content:         replyContent,
+			Attachments:     replyAttachments,
 			AuthorID:        msg.ReplyToMessage.AuthorID,
 			Timestamp:       replyTimestamp,
 			CreatedAt:       replyCreatedAt,

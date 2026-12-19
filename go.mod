@@ -4,10 +4,12 @@ go 1.26.4
 
 require (
 	github.com/cloudflare/circl v1.6.3
+	github.com/galdor/go-thumbhash v1.0.0
 	github.com/google/uuid v1.6.0
 	github.com/gorilla/websocket v1.5.3
 	github.com/slipe-fun/skid-v4 v0.0.0-20261117111236-ac936b71dc2b
 	github.com/tink-crypto/tink-go/v2 v2.7.0
+	golang.org/x/image v0.49.0
 	gosqlite.org v0.13.0
 	gosqlite.org/vfs/crypto v0.13.0
 	resty.dev/v3 v3.0.0-rc.2
@@ -26,7 +28,7 @@ require (
 	golang.org/x/mod v0.37.0 // indirect
 	golang.org/x/net v0.56.0 // indirect
 	golang.org/x/sync v0.21.0 // indirect
-	golang.org/x/sys v0.46.0 // indirect
+	golang.org/x/sys v0.51.0 // indirect
 	golang.org/x/tools v0.46.0 // indirect
 	google.golang.org/protobuf v1.36.8 // indirect
 	lukechampine.com/adiantum v1.1.1 // indirect

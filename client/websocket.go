@@ -684,6 +684,8 @@ func (c *BloomClient) handleNewMessageEvent(messageEvent *MessageNewEvent) {
 		ReplyToMessage: replyToMessage,
 	}
 
+	c.storeMediaKeysFromMessage(&msg)
+
 	err = c.database.SaveMessage(&msg)
 	if err != nil {
 		logger.Error("websocket", "message.new save failed", "message_id", msg.ID, "chat_id", msg.ChatID, "error", err)

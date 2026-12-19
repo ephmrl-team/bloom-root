@@ -15,6 +15,7 @@ import (
 	authClient "github.com/ephmrl-team/bloom-root/api/auth"
 	chatClient "github.com/ephmrl-team/bloom-root/api/chat"
 	exchangeClient "github.com/ephmrl-team/bloom-root/api/exchange"
+	mediaClient "github.com/ephmrl-team/bloom-root/api/media"
 	messageClient "github.com/ephmrl-team/bloom-root/api/message"
 	pushClient "github.com/ephmrl-team/bloom-root/api/push"
 	reportClient "github.com/ephmrl-team/bloom-root/api/report"
@@ -25,6 +26,7 @@ import (
 	authManager "github.com/ephmrl-team/bloom-root/managers/auth"
 	chatManager "github.com/ephmrl-team/bloom-root/managers/chat"
 	exchangeManager "github.com/ephmrl-team/bloom-root/managers/exchange"
+	mediaManager "github.com/ephmrl-team/bloom-root/managers/media"
 	messageManager "github.com/ephmrl-team/bloom-root/managers/message"
 	reportManager "github.com/ephmrl-team/bloom-root/managers/report"
 	userManager "github.com/ephmrl-team/bloom-root/managers/user"
@@ -78,6 +80,7 @@ type BloomClient struct {
 	exchangeManager *exchangeManager.ExchangeManager
 	userManager     *userManager.UserManager
 	chatManager     *chatManager.ChatManager
+	mediaManager    *mediaManager.MediaManager
 	messageManager  *messageManager.MessageManager
 	reportManager   *reportManager.ReportManager
 	pushClient      *pushClient.PushClient
@@ -174,6 +177,7 @@ func NewClientWithOptions(baseURL, wsURL, storagePath string, encryptionKey []by
 	ec := exchangeClient.NewExchangeClient(c)
 	uc := userClient.NewUserClient(c)
 	cc := chatClient.NewChatClient(c)
+	mdc := mediaClient.NewMediaClient(c)
 	mc := messageClient.NewMessageClient(c)
 	pc := pushClient.NewPushClient(c)
 	rc := reportClient.NewReportClient(c)
@@ -189,6 +193,7 @@ func NewClientWithOptions(baseURL, wsURL, storagePath string, encryptionKey []by
 		exchangeManager: exchangeManager.NewExchangeManager(ec),
 		userManager:     userManager.NewUserManager(uc),
 		chatManager:     chatManager.NewChatManager(cc),
+		mediaManager:    mediaManager.NewMediaManager(mdc),
 		messageManager:  messageManager.NewMessageManager(mc),
 		reportManager:   reportManager.NewReportManager(rc),
 		pushClient:      pc,
