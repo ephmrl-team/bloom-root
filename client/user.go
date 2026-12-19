@@ -5,6 +5,8 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"net/http"
+	"strings"
 	"time"
 
 	"github.com/ephmrl-team/bloom-root/domain"
@@ -181,6 +183,77 @@ func (c *BloomClient) EditUser(token *CancelToken, req *EditRequest) ([]byte, er
 	logger.Success("user", "user edited", "user_id", editedUser.User.ID)
 
 	return editedUserBytes, nil
+}
+
+func (c *BloomClient) UploadAvatar(token *CancelToken, data []byte, contentType string) ([]byte, error) {
+	logger.Info("user", "uploading avatar", "size", len(data))
+
+	creds, err := c.getCredentials()
+	if err != nil {
+		logger.Error("user", "avatar upload failed", "error", err)
+		return nil, err
+	}
+
+	if len(data) == 0 {
+		logger.Error("user", "avatar upload failed", "user_id", creds.UserID, "reason", "avatar is empty")
+		return nil, domain.ErrEmptyAvatar
+	}
+
+	contentType = strings.TrimSpace(contentType)
+	if contentType == "" {
+		contentType = http.DetectContentType(data)
+	}
+
+	upload, err := c.userManager.PresignAvatar(token.context(), contentType)
+	if err != nil {
+		logger.Error("user", "avatar presign failed", "user_id", creds.UserID, "error", err)
+		return nil, err
+	}
+	if upload == nil || upload.URL == "" || upload.Key == "" {
+		logger.Error("user", "avatar presign failed", "user_id", creds.UserID, "reason", "invalid upload response")
+		return nil, domain.ErrInvalidAvatarUpload
+	}
+
+	if err := c.userManager.UploadAvatar(token.context(), upload, data); err != nil {
+		logger.Error("user", "avatar upload failed", "user_id", creds.UserID, "error", err)
+		return nil, err
+	}
+
+	user, err := c.userManager.ConfirmAvatar(token.context(), upload.Key)
+	if err != nil {
+		logger.Error("user", "avatar confirm failed", "user_id", creds.UserID, "error", err)
+		return nil, err
+	}
+	if user == nil || user.ID != creds.UserID {
+		logger.Error("user", "avatar user mismatch", "user_id", creds.UserID)
+		return nil, fmt.Errorf("%w: avatar user ID mismatch", domain.ErrIdentityMismatch)
+	}
+	if _, err := mappers.ConvertUserToIdentity(user); err != nil {
+		logger.Error("user", "avatar user verification failed", "user_id", user.ID, "error", err)
+		return nil, fmt.Errorf("failed to verify avatar user: %w", err)
+	}
+
+	err = c.database.SaveUser(user)
+	if err != nil {
+		logger.Error("user", "avatar user save failed", "user_id", user.ID, "error", err)
+		return nil, err
+	}
+
+	c.applyUserBlockState(user)
+
+	userBytes, err := json.Marshal(user)
+	if err != nil {
+		logger.Error("user", "avatar user marshal failed", "user_id", user.ID, "error", err)
+		return nil, err
+	}
+
+	_ = c.UpdateCredentialsUserJSON(userBytes)
+
+	c.updateUser(userBytes)
+
+	logger.Success("user", "avatar uploaded", "user_id", user.ID)
+
+	return userBytes, nil
 }
 
 func (c *BloomClient) GetUser(token *CancelToken, userID string) ([]byte, error) {

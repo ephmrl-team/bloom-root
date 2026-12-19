@@ -60,6 +60,7 @@ func NewDatabase(encryptionKey []byte, storagePath string) (*Database, error) {
 	    username TEXT NOT NULL UNIQUE,
 	    display_name TEXT,
 	    description TEXT,
+	    avatar TEXT,
 	    ml_kem_public_key TEXT NOT NULL,
 	    ecdh_public_key TEXT NOT NULL,
 	    ed_public_key TEXT NOT NULL,
@@ -228,6 +229,32 @@ func NewDatabase(encryptionKey []byte, storagePath string) (*Database, error) {
 			db.Close()
 			logger.Error("database", "database schema migration failed", "error", err)
 			return nil, fmt.Errorf("failed to add cached_at: %w", err)
+		}
+
+		logger.Info("database", "database schema migrated")
+	}
+
+	rows, err = db.Query(`
+		SELECT 1
+		FROM pragma_table_info('users')
+		WHERE name = 'avatar'
+	`)
+	if err != nil {
+		db.Close()
+		logger.Error("database", "database schema inspection failed", "error", err)
+		return nil, fmt.Errorf("failed to inspect users schema: %w", err)
+	}
+	hasAvatar := rows.Next()
+	rows.Close()
+
+	if !hasAvatar {
+		if _, err := db.Exec(`
+			ALTER TABLE users
+			ADD COLUMN avatar TEXT
+		`); err != nil {
+			db.Close()
+			logger.Error("database", "database schema migration failed", "error", err)
+			return nil, fmt.Errorf("failed to add avatar: %w", err)
 		}
 
 		logger.Info("database", "database schema migrated")

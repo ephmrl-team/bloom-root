@@ -17,4 +17,6 @@ var (
 	ErrNilPublicKeys         = errors.New("public keys are nil")
 	ErrExchangeTimeout       = errors.New("exchange session timed out")
 	ErrPinnedChatLimit       = errors.New("pinned chat limit reached")
+	ErrEmptyAvatar           = errors.New("avatar is empty")
+	ErrInvalidAvatarUpload   = errors.New("invalid avatar upload")
 )

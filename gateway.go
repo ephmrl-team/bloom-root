@@ -263,6 +263,26 @@ func EditUser(username, displayName, description *C.char, hasUsername, hasDispla
 	return C.CString(string(res))
 }
 
+//export UploadAvatar
+func UploadAvatar(data *C.uchar, dataLen C.int, contentType *C.char) *C.char {
+	if globalClient == nil {
+		return notInitializedJSON()
+	}
+	if data == nil || dataLen <= 0 {
+		return makeErrorJSON(domain.ErrEmptyAvatar)
+	}
+	goData := C.GoBytes(unsafe.Pointer(data), dataLen)
+	goContentType := ""
+	if contentType != nil {
+		goContentType = C.GoString(contentType)
+	}
+	res, err := globalClient.UploadAvatar(nil, goData, goContentType)
+	if err != nil {
+		return makeErrorJSON(err)
+	}
+	return C.CString(string(res))
+}
+
 //export GetUser
 func GetUser(userID *C.char) *C.char {
 	if globalClient == nil {
