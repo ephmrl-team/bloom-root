@@ -79,7 +79,8 @@ type PresignMediaResponse struct {
 }
 
 type ConfirmMediaRequest struct {
-	Key string `json:"key"`
+	Key  string `json:"key"`
+	Meta string `json:"meta,omitempty"`
 }
 
 type ConfirmMediaResponse struct {
@@ -105,12 +106,14 @@ type MediaQuota struct {
 }
 
 type MediaFile struct {
-	ID          int64      `json:"id"`
-	Key         string     `json:"key"`
-	FileURL     string     `json:"file_url"`
-	Size        int64      `json:"size"`
-	CreatedAt   time.Time  `json:"created_at"`
-	ConfirmedAt *time.Time `json:"confirmed_at,omitempty"`
+	ID          int64            `json:"id"`
+	Key         string           `json:"key,omitempty"`
+	FileURL     string           `json:"file_url"`
+	Size        int64            `json:"size"`
+	Meta        string           `json:"meta,omitempty"`
+	Attachment  *MediaAttachment `json:"attachment,omitempty"`
+	CreatedAt   time.Time        `json:"created_at"`
+	ConfirmedAt *time.Time       `json:"confirmed_at,omitempty"`
 }
 
 type MediaFileList struct {

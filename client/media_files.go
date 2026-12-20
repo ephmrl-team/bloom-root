@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 
+	bloomcrypto "github.com/ephmrl-team/bloom-root/crypto"
 	"github.com/ephmrl-team/bloom-root/domain"
 	"github.com/ephmrl-team/bloom-root/logger"
 )
@@ -41,11 +42,12 @@ func (c *BloomClient) GetMediaQuota(token *CancelToken) ([]byte, error) {
 func (c *BloomClient) ListMediaFiles(token *CancelToken, limit int, beforeID int64) ([]byte, error) {
 	logger.Info("media", "listing files", "limit", limit, "before_id", beforeID)
 
-	creds, err := c.getCredentials()
+	creds, err := c.loadMediaCredentials()
 	if err != nil {
 		logger.Error("media", "file list failed", "error", err)
 		return nil, err
 	}
+	defer bloomcrypto.Zero(creds.MasterKey)
 
 	list, err := c.mediaManager.ListFiles(token.context(), limit, beforeID)
 	if err != nil {
@@ -57,6 +59,26 @@ func (c *BloomClient) ListMediaFiles(token *CancelToken, limit int, beforeID int
 	}
 	if list.Items == nil {
 		list.Items = []domain.MediaFile{}
+	}
+	for i := range list.Items {
+		item := &list.Items[i]
+		contentKey := item.Key
+		meta := item.Meta
+		item.Key = ""
+		item.Meta = ""
+		if contentKey == "" || meta == "" {
+			continue
+		}
+		attachment, decryptErr := c.decryptMediaMetadata(creds, contentKey, meta)
+		if decryptErr != nil {
+			logger.Warn("media", "file metadata decrypt failed", "user_id", creds.UserID, "upload_id", item.ID, "error", decryptErr)
+			continue
+		}
+		if err := c.database.SaveMediaKey(attachment.ID, attachment.FileKey); err != nil {
+			logger.Warn("media", "file metadata key save failed", "user_id", creds.UserID, "upload_id", item.ID, "error", err)
+		}
+		public := attachment.MediaAttachment
+		item.Attachment = &public
 	}
 
 	listJSON, err := json.Marshal(list)

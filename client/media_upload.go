@@ -19,11 +19,12 @@ import (
 func (c *BloomClient) UploadMedia(token *CancelToken, input *domain.MediaUploadInput) ([]byte, error) {
 	logger.Info("media", "upload started")
 
-	creds, err := c.getCredentials()
+	creds, err := c.loadMediaCredentials()
 	if err != nil {
 		logger.Error("media", "upload failed", "error", err)
 		return nil, err
 	}
+	defer bloomcrypto.Zero(creds.MasterKey)
 	if input == nil {
 		logger.Error("media", "upload failed", "user_id", creds.UserID, "reason", "input is nil")
 		return nil, domain.ErrInvalidMedia
@@ -208,35 +209,10 @@ func (c *BloomClient) UploadMedia(token *CancelToken, input *domain.MediaUploadI
 		return nil, uploadErr
 	}
 
-	confirmed, err := c.mediaManager.Confirm(ctx, contentKeyHex)
-	if err != nil {
-		logger.Error("media", "upload confirm failed", "user_id", creds.UserID, "error", err)
-		return nil, err
-	}
-	if confirmed == nil {
-		logger.Error("media", "upload confirm failed", "user_id", creds.UserID, "reason", "empty confirm response")
-		return nil, domain.ErrInvalidMedia
-	}
-	fileURL := confirmed.FileURL
+	fileURL := presigned.FileURL
 	if fileURL == "" {
-		fileURL = presigned.FileURL
-	}
-	if fileURL == "" {
-		logger.Error("media", "upload confirm failed", "user_id", creds.UserID, "reason", "missing file url")
+		logger.Error("media", "upload presign failed", "user_id", creds.UserID, "reason", "missing file url")
 		return nil, domain.ErrInvalidMedia
-	}
-	confirmedSize := confirmed.Size
-	if confirmedSize <= 0 {
-		confirmedSize = encryptedSize
-	}
-	if confirmedSize <= 0 || confirmedSize > domain.MaxMediaBlobSize {
-		logger.Error("media", "upload confirm failed", "user_id", creds.UserID, "reason", "invalid encrypted size", "size", confirmedSize)
-		return nil, domain.ErrInvalidMedia
-	}
-
-	if err := c.database.SaveMediaKey(fileIDHex, base64.StdEncoding.EncodeToString(fileKey)); err != nil {
-		logger.Error("media", "upload key save failed", "user_id", creds.UserID, "file_id", fileIDHex, "error", err)
-		return nil, err
 	}
 
 	attachment := domain.MediaAttachment{
@@ -250,8 +226,41 @@ func (c *BloomClient) UploadMedia(token *CancelToken, input *domain.MediaUploadI
 		DurationMs:    input.DurationMs,
 		Thumbhash:     thumbhashValue,
 		FileURL:       fileURL,
-		EncryptedSize: confirmedSize,
+		EncryptedSize: encryptedSize,
 		ChunkSize:     domain.MediaChunkSize,
+	}
+
+	meta, err := c.encryptMediaMetadata(creds, contentKeyHex, attachment, fileKey)
+	if err != nil {
+		logger.Error("media", "upload metadata encrypt failed", "user_id", creds.UserID, "error", err)
+		return nil, err
+	}
+
+	confirmed, err := c.mediaManager.Confirm(ctx, contentKeyHex, meta)
+	if err != nil {
+		logger.Error("media", "upload confirm failed", "user_id", creds.UserID, "error", err)
+		return nil, err
+	}
+	if confirmed == nil {
+		logger.Error("media", "upload confirm failed", "user_id", creds.UserID, "reason", "empty confirm response")
+		return nil, domain.ErrInvalidMedia
+	}
+	if confirmed.FileURL != "" {
+		attachment.FileURL = confirmed.FileURL
+	}
+	confirmedSize := confirmed.Size
+	if confirmedSize <= 0 {
+		confirmedSize = encryptedSize
+	}
+	if confirmedSize <= 0 || confirmedSize > domain.MaxMediaBlobSize {
+		logger.Error("media", "upload confirm failed", "user_id", creds.UserID, "reason", "invalid encrypted size", "size", confirmedSize)
+		return nil, domain.ErrInvalidMedia
+	}
+	attachment.EncryptedSize = confirmedSize
+
+	if err := c.database.SaveMediaKey(fileIDHex, base64.StdEncoding.EncodeToString(fileKey)); err != nil {
+		logger.Error("media", "upload key save failed", "user_id", creds.UserID, "file_id", fileIDHex, "error", err)
+		return nil, err
 	}
 
 	attachmentJSON, err := json.Marshal(attachment)

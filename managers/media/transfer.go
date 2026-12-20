@@ -15,8 +15,8 @@ func (m *MediaManager) Upload(ctx context.Context, upload *domain.MediaUpload, b
 	return m.mediaClient.Upload(ctx, upload, body, contentLength, progress)
 }
 
-func (m *MediaManager) Confirm(ctx context.Context, key string) (*domain.ConfirmMediaResponse, error) {
-	return m.mediaClient.Confirm(ctx, key)
+func (m *MediaManager) Confirm(ctx context.Context, key string, meta string) (*domain.ConfirmMediaResponse, error) {
+	return m.mediaClient.Confirm(ctx, key, meta)
 }
 
 func (m *MediaManager) Download(ctx context.Context, rawURL string, progress func(received, total int64)) (io.ReadCloser, int64, error) {
