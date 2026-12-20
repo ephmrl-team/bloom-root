@@ -599,6 +599,10 @@ func (d *Database) DeleteChat(chatID int) error {
 	if d == nil || d.db == nil {
 		return fmt.Errorf("database is not initialized")
 	}
+	if _, err := d.db.Exec(`DELETE FROM drafts WHERE chat_id = ?`, chatID); err != nil {
+		logger.Error("database", "chat draft delete failed", "chat_id", chatID, "error", err)
+		return err
+	}
 	_, err := d.db.Exec(`DELETE FROM chats WHERE id = ?`, chatID)
 	if err != nil {
 		logger.Error("database", "chat delete failed", "chat_id", chatID, "error", err)

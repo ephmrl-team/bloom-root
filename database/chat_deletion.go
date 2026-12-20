@@ -42,6 +42,11 @@ func (d *Database) DeleteChatForSelf(chatID int) error {
 		return err
 	}
 
+	if _, err := tx.Exec(`DELETE FROM drafts WHERE chat_id = ?`, chatID); err != nil {
+		logger.Error("database", "chat draft delete failed", "chat_id", chatID, "error", err)
+		return err
+	}
+
 	if _, err := tx.Exec(`DELETE FROM chats WHERE id = ?`, chatID); err != nil {
 		logger.Error("database", "chat delete failed", "chat_id", chatID, "error", err)
 		return err

@@ -412,6 +412,10 @@ func (c *BloomClient) sendMessageOnce(ctx context.Context, chatID int, replyToID
 		return nil, err
 	}
 
+	if err := c.database.DeleteDraft(chatID); err != nil {
+		logger.Warn("message", "draft delete after send failed", "chat_id", chatID, "error", err)
+	}
+
 	c.notifyChatsUpdated()
 
 	c.storeMediaKeysFromContent([]byte(content))

@@ -120,6 +120,14 @@ func NewDatabase(encryptionKey []byte, storagePath string) (*Database, error) {
 	    deleted_at DATETIME NOT NULL
 	);
 
+	CREATE TABLE IF NOT EXISTS drafts (
+	    chat_id INTEGER PRIMARY KEY,
+	    content TEXT NOT NULL,
+	    updated_at DATETIME NOT NULL,
+
+	    FOREIGN KEY (chat_id) REFERENCES chats(id) ON DELETE CASCADE
+	);
+
 	CREATE TABLE IF NOT EXISTS pending_sends (
 	    chat_id INTEGER NOT NULL,
 	    reply_to INTEGER NOT NULL,
@@ -450,6 +458,7 @@ func (d *Database) ClearAll() error {
 	defer tx.Rollback()
 
 	for _, table := range []string{
+		"drafts",
 		"pending_sends",
 		"media_keys",
 		"messages",
