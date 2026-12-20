@@ -603,6 +603,10 @@ func (d *Database) DeleteChat(chatID int) error {
 		logger.Error("database", "chat draft delete failed", "chat_id", chatID, "error", err)
 		return err
 	}
+	if _, err := d.db.Exec(`DELETE FROM unsent_messages WHERE chat_id = ?`, chatID); err != nil {
+		logger.Error("database", "chat unsent messages delete failed", "chat_id", chatID, "error", err)
+		return err
+	}
 	_, err := d.db.Exec(`DELETE FROM chats WHERE id = ?`, chatID)
 	if err != nil {
 		logger.Error("database", "chat delete failed", "chat_id", chatID, "error", err)

@@ -792,6 +792,10 @@ func (c *BloomClient) getChatsContext(ctx context.Context) (*[]ChatResponse, err
 		if err != nil || pending {
 			continue
 		}
+		unsent, err := c.database.HasUnsentMessages(localChat.ID)
+		if err != nil || unsent {
+			continue
+		}
 		if err := c.database.DeleteChatForSelf(localChat.ID); err != nil {
 			logger.Warn("chat", "ghost chat delete failed", "chat_id", localChat.ID, "error", err)
 			continue

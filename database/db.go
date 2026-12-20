@@ -128,6 +128,20 @@ func NewDatabase(encryptionKey []byte, storagePath string) (*Database, error) {
 	    FOREIGN KEY (chat_id) REFERENCES chats(id) ON DELETE CASCADE
 	);
 
+	CREATE TABLE IF NOT EXISTS unsent_messages (
+	    id INTEGER PRIMARY KEY AUTOINCREMENT,
+	    chat_id INTEGER NOT NULL,
+	    reply_to INTEGER,
+	    content TEXT NOT NULL,
+	    client_message_id TEXT NOT NULL UNIQUE,
+	    created_at DATETIME NOT NULL,
+
+	    FOREIGN KEY (chat_id) REFERENCES chats(id) ON DELETE CASCADE
+	);
+
+	CREATE INDEX IF NOT EXISTS idx_unsent_messages_chat_id
+	    ON unsent_messages(chat_id, id);
+
 	CREATE TABLE IF NOT EXISTS pending_sends (
 	    chat_id INTEGER NOT NULL,
 	    reply_to INTEGER NOT NULL,
@@ -459,6 +473,7 @@ func (d *Database) ClearAll() error {
 
 	for _, table := range []string{
 		"drafts",
+		"unsent_messages",
 		"pending_sends",
 		"media_keys",
 		"messages",

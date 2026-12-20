@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"sort"
+	"time"
 
 	"github.com/ephmrl-team/bloom-root/domain"
 	"github.com/ephmrl-team/bloom-root/logger"
@@ -385,6 +386,19 @@ func (c *BloomClient) sendMessageOnce(ctx context.Context, chatID int, replyToID
 			logger.Error("message", "pending send save failed", "chat_id", chatID, "client_message_id", clientMessageID, "error", rememberErr)
 			return nil, fmt.Errorf("%w: failed to remember pending send: %w", err, rememberErr)
 		}
+		if saveErr := c.database.SaveUnsentMessage(&domain.UnsentMessage{
+			ChatID:          chatID,
+			ReplyTo:         replyToID,
+			Content:         content,
+			ClientMessageID: clientMessageID,
+			CreatedAt:       time.Now().UTC(),
+		}); saveErr != nil {
+			logger.Error("message", "unsent message save failed", "chat_id", chatID, "client_message_id", clientMessageID, "error", saveErr)
+			return nil, fmt.Errorf("%w: failed to save unsent message: %w", err, saveErr)
+		}
+		if draftErr := c.database.DeleteDraft(chatID); draftErr != nil {
+			logger.Warn("message", "draft delete after failed send failed", "chat_id", chatID, "error", draftErr)
+		}
 		return nil, err
 	}
 
@@ -410,6 +424,10 @@ func (c *BloomClient) sendMessageOnce(ctx context.Context, chatID int, replyToID
 	if err := c.forgetPendingSend(chatID, replyToID, content); err != nil {
 		logger.Error("message", "pending send delete failed", "chat_id", chatID, "message_id", message.ID, "error", err)
 		return nil, err
+	}
+
+	if err := c.database.DeleteUnsentMessageByClientID(clientMessageID); err != nil {
+		logger.Warn("message", "unsent message delete after send failed", "chat_id", chatID, "client_message_id", clientMessageID, "error", err)
 	}
 
 	if err := c.database.DeleteDraft(chatID); err != nil {

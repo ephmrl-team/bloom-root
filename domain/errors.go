@@ -28,4 +28,5 @@ var (
 	ErrMediaThumbhash         = errors.New("failed to generate thumbhash")
 	ErrMediaEnvelopeTooLarge  = errors.New("media message is too large")
 	ErrMediaDecrypt           = errors.New("failed to decrypt media")
+	ErrUnsentMessageNotFound  = errors.New("unsent message not found")
 )

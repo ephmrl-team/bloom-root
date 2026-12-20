@@ -51,14 +51,17 @@ func (m *MessageManager) Send(
 		}
 	}
 
+	now := time.Now().UTC()
+
 	return &domain.Message{
 		MessageWithDecryptedData: domain.MessageWithDecryptedData{
 			RawMessageWithReply: *sentMessage,
 			Message: messages.Message{
 				Content:   []byte(content),
 				AuthorID:  userIdentity.ID,
-				Timestamp: time.Now().UnixMilli(),
+				Timestamp: now.UnixMilli(),
 			},
+			CreatedAt: now,
 		},
 		ReplyToMessage: replyToMessage,
 	}, nil
