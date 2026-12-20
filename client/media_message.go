@@ -9,6 +9,14 @@ import (
 	"github.com/ephmrl-team/bloom-root/logger"
 )
 
+func (c *BloomClient) SendMessageWithAttachmentsJSON(token *CancelToken, chatID, replyToID int, caption, attachmentsJSON, clientMessageID string) ([]byte, error) {
+	var attachments []domain.MediaAttachment
+	if err := json.Unmarshal([]byte(attachmentsJSON), &attachments); err != nil {
+		return nil, err
+	}
+	return c.SendMessageWithAttachmentsWithClientID(token, chatID, replyToID, caption, attachments, clientMessageID)
+}
+
 func (c *BloomClient) SendMessageWithAttachments(token *CancelToken, chatID int, replyToID int, caption string, attachments []domain.MediaAttachment) ([]byte, error) {
 	return c.SendMessageWithAttachmentsWithClientID(token, chatID, replyToID, caption, attachments, "")
 }

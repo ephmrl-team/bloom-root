@@ -16,6 +16,14 @@ import (
 	"github.com/ephmrl-team/bloom-root/logger"
 )
 
+func (c *BloomClient) UploadMediaJSON(token *CancelToken, inputJSON string) ([]byte, error) {
+	var input domain.MediaUploadInput
+	if err := json.Unmarshal([]byte(inputJSON), &input); err != nil {
+		return nil, err
+	}
+	return c.UploadMedia(token, &input)
+}
+
 func (c *BloomClient) UploadMedia(token *CancelToken, input *domain.MediaUploadInput) ([]byte, error) {
 	logger.Info("media", "upload started")
 
@@ -225,6 +233,7 @@ func (c *BloomClient) UploadMedia(token *CancelToken, input *domain.MediaUploadI
 		Height:        height,
 		DurationMs:    input.DurationMs,
 		Thumbhash:     thumbhashValue,
+		Waveform:      input.Waveform,
 		FileURL:       fileURL,
 		EncryptedSize: encryptedSize,
 		ChunkSize:     domain.MediaChunkSize,

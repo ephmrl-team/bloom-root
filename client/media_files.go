@@ -124,6 +124,14 @@ func (c *BloomClient) DeleteMediaFile(token *CancelToken, uploadID int64) ([]byt
 	return resultJSON, nil
 }
 
+func (c *BloomClient) DeleteMediaAttachmentJSON(token *CancelToken, attachmentJSON string) ([]byte, error) {
+	var attachment domain.MediaAttachment
+	if err := json.Unmarshal([]byte(attachmentJSON), &attachment); err != nil {
+		return nil, err
+	}
+	return c.DeleteMediaAttachment(token, &attachment)
+}
+
 func (c *BloomClient) DeleteMediaAttachment(token *CancelToken, attachment *domain.MediaAttachment) ([]byte, error) {
 	logger.Info("media", "deleting attachment")
 

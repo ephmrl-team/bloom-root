@@ -12,6 +12,14 @@ import (
 	"github.com/ephmrl-team/bloom-root/logger"
 )
 
+func (c *BloomClient) DownloadMediaJSON(token *CancelToken, attachmentJSON string, destinationPath string) ([]byte, error) {
+	var attachment domain.MediaAttachment
+	if err := json.Unmarshal([]byte(attachmentJSON), &attachment); err != nil {
+		return nil, err
+	}
+	return c.DownloadMedia(token, &attachment, destinationPath)
+}
+
 func (c *BloomClient) DownloadMedia(token *CancelToken, attachment *domain.MediaAttachment, destinationPath string) ([]byte, error) {
 	logger.Info("media", "download started")
 

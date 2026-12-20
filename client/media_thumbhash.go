@@ -13,6 +13,7 @@ import (
 
 	thumblib "github.com/galdor/go-thumbhash"
 	xdraw "golang.org/x/image/draw"
+	_ "golang.org/x/image/webp"
 )
 
 const maxThumbhashDimension = 100

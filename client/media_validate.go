@@ -89,7 +89,7 @@ func decodeMediaFileKey(value string) ([]byte, error) {
 func normalizeMediaKind(kind string) (string, error) {
 	normalized := strings.ToLower(strings.TrimSpace(kind))
 	switch normalized {
-	case domain.MediaKindImage, domain.MediaKindVideo, domain.MediaKindFile:
+	case domain.MediaKindImage, domain.MediaKindVideo, domain.MediaKindFile, domain.MediaKindVoice:
 		return normalized, nil
 	default:
 		return "", domain.ErrInvalidMedia
@@ -107,6 +107,9 @@ func mediaKindForMime(mimeType, kind string) (string, error) {
 	}
 	if strings.HasPrefix(lowerMime, "video/") {
 		return domain.MediaKindVideo, nil
+	}
+	if strings.HasPrefix(lowerMime, "audio/") {
+		return domain.MediaKindVoice, nil
 	}
 	return domain.MediaKindFile, nil
 }

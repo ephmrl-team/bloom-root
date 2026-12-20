@@ -12,21 +12,23 @@ const (
 	MediaKindImage             = "image"
 	MediaKindVideo             = "video"
 	MediaKindFile              = "file"
+	MediaKindVoice             = "voice"
 )
 
 type MediaAttachment struct {
-	ID            string `json:"id"`
-	Kind          string `json:"kind"`
-	Name          string `json:"name"`
-	MimeType      string `json:"mime_type"`
-	Size          int64  `json:"size"`
-	Width         int    `json:"width,omitempty"`
-	Height        int    `json:"height,omitempty"`
-	DurationMs    int64  `json:"duration_ms,omitempty"`
-	Thumbhash     string `json:"thumbhash,omitempty"`
-	FileURL       string `json:"file_url"`
-	EncryptedSize int64  `json:"encrypted_size"`
-	ChunkSize     int    `json:"chunk_size"`
+	ID            string  `json:"id"`
+	Kind          string  `json:"kind"`
+	Name          string  `json:"name"`
+	MimeType      string  `json:"mime_type"`
+	Size          int64   `json:"size"`
+	Width         int     `json:"width,omitempty"`
+	Height        int     `json:"height,omitempty"`
+	DurationMs    int64   `json:"duration_ms,omitempty"`
+	Thumbhash     string  `json:"thumbhash,omitempty"`
+	Waveform      []uint8 `json:"waveform,omitempty"`
+	FileURL       string  `json:"file_url"`
+	EncryptedSize int64   `json:"encrypted_size"`
+	ChunkSize     int     `json:"chunk_size"`
 }
 
 type MediaEnvelopeAttachment struct {
@@ -42,15 +44,16 @@ type MediaEnvelope struct {
 }
 
 type MediaUploadInput struct {
-	Path          string `json:"path"`
-	Name          string `json:"name,omitempty"`
-	MimeType      string `json:"mime_type,omitempty"`
-	Kind          string `json:"kind,omitempty"`
-	Width         int    `json:"width,omitempty"`
-	Height        int    `json:"height,omitempty"`
-	DurationMs    int64  `json:"duration_ms,omitempty"`
-	Thumbhash     string `json:"thumbhash,omitempty"`
-	ThumbnailData string `json:"thumbnail_data,omitempty"`
+	Path          string  `json:"path"`
+	Name          string  `json:"name,omitempty"`
+	MimeType      string  `json:"mime_type,omitempty"`
+	Kind          string  `json:"kind,omitempty"`
+	Width         int     `json:"width,omitempty"`
+	Height        int     `json:"height,omitempty"`
+	DurationMs    int64   `json:"duration_ms,omitempty"`
+	Thumbhash     string  `json:"thumbhash,omitempty"`
+	ThumbnailData string  `json:"thumbnail_data,omitempty"`
+	Waveform      []uint8 `json:"waveform,omitempty"`
 }
 
 type MediaDownloadResult struct {
