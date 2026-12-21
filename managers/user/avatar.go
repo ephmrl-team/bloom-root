@@ -21,3 +21,7 @@ func (u *UserManager) ConfirmAvatar(ctx context.Context, key string) (*domain.Us
 func (u *UserManager) ConfirmAvatarWithThumbhash(ctx context.Context, key string, thumbhash *string) (*domain.User, error) {
 	return u.userClient.ConfirmAvatarWithThumbhash(ctx, key, thumbhash)
 }
+
+func (u *UserManager) DeleteAvatar(ctx context.Context) (*domain.User, error) {
+	return u.userClient.DeleteAvatar(ctx)
+}
