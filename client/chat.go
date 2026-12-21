@@ -865,7 +865,7 @@ func (c *BloomClient) syncChatsMessageDeletions(ctx context.Context, chats []dom
 		}
 
 		if localLastID > remoteLastID || localReadID > remoteReadID {
-			c.syncMessageDeletions(ctx, chat.ID)
+			_ = c.syncMessageDeletions(ctx, chat.ID)
 			changed = true
 		}
 	}

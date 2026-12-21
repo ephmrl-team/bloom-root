@@ -91,30 +91,37 @@ func (c *BloomClient) applyMessageDeletedEvent(event *domain.MessageDeletedEvent
 	logger.Success("message", "message deleted applied", "chat_id", event.ChatID, "message_ids", event.MessageIDs, "for_everyone", event.ForEveryone)
 }
 
-func (c *BloomClient) syncMessageDeletions(ctx context.Context, chatID int) {
+// SyncMessageDeletions incrementally applies message deletions for a chat, page by page,
+// starting after the last deletion id stored locally. It is safe to call after local
+// messages have been read so the cache is never blocked on the network.
+func (c *BloomClient) SyncMessageDeletions(token *CancelToken, chatID int) error {
+	return c.syncMessageDeletions(token.context(), chatID)
+}
+
+func (c *BloomClient) syncMessageDeletions(ctx context.Context, chatID int) error {
 	if c.database == nil || chatID <= 0 {
-		return
+		return nil
 	}
 
 	creds, err := c.getCredentials()
 	if err != nil {
 		logger.Warn("message", "message deletions sync credentials load failed", "chat_id", chatID, "error", err)
-		return
+		return err
 	}
 
 	chat, err := c.database.GetChat(chatID, creds.UserID)
 	if err != nil {
 		logger.Warn("message", "message deletions sync chat load failed", "chat_id", chatID, "error", err)
-		return
+		return err
 	}
 	if chat == nil {
-		return
+		return nil
 	}
 
 	cursor, err := c.database.GetChatLastDeletionID(chatID)
 	if err != nil {
 		logger.Warn("message", "message deletions sync state load failed", "chat_id", chatID, "error", err)
-		return
+		return err
 	}
 
 	removedAny := false
@@ -122,7 +129,10 @@ func (c *BloomClient) syncMessageDeletions(ctx context.Context, chatID int) {
 		page, err := c.messageManager.GetDeletions(ctx, chatID, cursor, 100)
 		if err != nil {
 			logger.Warn("message", "message deletions sync failed", "chat_id", chatID, "after_id", cursor, "error", err)
-			break
+			if removedAny {
+				c.notifyChatsUpdated()
+			}
+			return err
 		}
 		if page == nil || len(page.Deletions) == 0 {
 			break
@@ -139,7 +149,7 @@ func (c *BloomClient) syncMessageDeletions(ctx context.Context, chatID int) {
 
 			event, removed, err := c.applyMessageDeletion(deletion)
 			if err != nil {
-				logger.Warn("message", "message deletion sync apply failed", "chat_id", chatID, "message_id", deletion.MessageID, "error", err)
+				logger.Warn("message", "message deletions sync apply failed", "chat_id", chatID, "message_id", deletion.MessageID, "error", err)
 				continue
 			}
 			if removed {
@@ -155,7 +165,10 @@ func (c *BloomClient) syncMessageDeletions(ctx context.Context, chatID int) {
 		cursor = nextCursor
 		if err := c.database.SetChatLastDeletionID(chatID, cursor); err != nil {
 			logger.Warn("message", "message deletions sync state save failed", "chat_id", chatID, "last_deletion_id", cursor, "error", err)
-			break
+			if removedAny {
+				c.notifyChatsUpdated()
+			}
+			return err
 		}
 
 		if len(page.Deletions) < 100 {
@@ -167,6 +180,8 @@ func (c *BloomClient) syncMessageDeletions(ctx context.Context, chatID int) {
 		c.notifyChatsUpdated()
 		logger.Success("message", "message deletions synced", "chat_id", chatID, "last_deletion_id", cursor)
 	}
+
+	return nil
 }
 
 func (c *BloomClient) DeleteMessage(token *CancelToken, messageID int, scope string) ([]byte, error) {
