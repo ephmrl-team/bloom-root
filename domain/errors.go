@@ -19,6 +19,7 @@ var (
 	ErrPinnedChatLimit        = errors.New("pinned chat limit reached")
 	ErrEmptyAvatar            = errors.New("avatar is empty")
 	ErrInvalidAvatarUpload    = errors.New("invalid avatar upload")
+	ErrAvatarThumbhash        = errors.New("failed to generate avatar thumbhash")
 	ErrInvalidMedia           = errors.New("invalid media")
 	ErrMediaEmpty             = errors.New("media file is empty")
 	ErrMediaTooLarge          = errors.New("media file too large")

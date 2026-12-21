@@ -7,7 +7,8 @@ type PresignAvatarRequest struct {
 }
 
 type ConfirmAvatarRequest struct {
-	Key string `json:"key"`
+	Key       string  `json:"key"`
+	Thumbhash *string `json:"thumbhash,omitempty"`
 }
 
 type PresignedUpload struct {

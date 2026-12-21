@@ -12,19 +12,20 @@ import (
 
 func (d *Database) SaveUser(user *domain.User) error {
 	_, err := d.db.Exec(`
-		INSERT INTO users (id, username, display_name, description, avatar, ml_kem_public_key, ecdh_public_key, ed_public_key, date, cached_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+		INSERT INTO users (id, username, display_name, description, avatar, avatar_thumbhash, ml_kem_public_key, ecdh_public_key, ed_public_key, date, cached_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 		ON CONFLICT(id) DO UPDATE SET
 		    username = excluded.username,
 		    display_name = excluded.display_name,
 		    description = excluded.description,
 		    avatar = excluded.avatar,
+		    avatar_thumbhash = excluded.avatar_thumbhash,
 		    ml_kem_public_key = excluded.ml_kem_public_key,
 		    ecdh_public_key = excluded.ecdh_public_key,
 		    ed_public_key = excluded.ed_public_key,
 		    date = excluded.date,
 		    cached_at = excluded.cached_at;
-	`, user.ID, user.Username, user.DisplayName, user.Description, user.Avatar, user.MlKemPublicKey, user.EcdhPublicKey, user.EdPublicKey, user.Date, time.Now().UTC())
+	`, user.ID, user.Username, user.DisplayName, user.Description, user.Avatar, user.AvatarThumbhash, user.MlKemPublicKey, user.EcdhPublicKey, user.EdPublicKey, user.Date, time.Now().UTC())
 	if err != nil {
 		logger.Error("database", "user save failed", "user_id", user.ID, "error", err)
 		return err
@@ -44,13 +45,14 @@ func (d *Database) SaveUsers(users []domain.User) error {
 	defer tx.Rollback()
 
 	stmt, err := tx.Prepare(`
-		INSERT INTO users (id, username, display_name, description, avatar, ml_kem_public_key, ecdh_public_key, ed_public_key, date, cached_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+		INSERT INTO users (id, username, display_name, description, avatar, avatar_thumbhash, ml_kem_public_key, ecdh_public_key, ed_public_key, date, cached_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 		ON CONFLICT(id) DO UPDATE SET
 			username = excluded.username,
 			display_name = excluded.display_name,
 			description = excluded.description,
 			avatar = excluded.avatar,
+			avatar_thumbhash = excluded.avatar_thumbhash,
 			ml_kem_public_key = excluded.ml_kem_public_key,
 			ecdh_public_key = excluded.ecdh_public_key,
 			ed_public_key = excluded.ed_public_key,
@@ -73,6 +75,7 @@ func (d *Database) SaveUsers(users []domain.User) error {
 			user.DisplayName,
 			user.Description,
 			user.Avatar,
+			user.AvatarThumbhash,
 			user.MlKemPublicKey,
 			user.EcdhPublicKey,
 			user.EdPublicKey,
@@ -97,14 +100,14 @@ func (d *Database) SaveUsers(users []domain.User) error {
 
 func (d *Database) GetUser(userID string) (*domain.User, error) {
 	row := d.db.QueryRow(`
-		SELECT id, username, display_name, description, avatar, ml_kem_public_key, ecdh_public_key, ed_public_key, date, cached_at
+		SELECT id, username, display_name, description, avatar, avatar_thumbhash, ml_kem_public_key, ecdh_public_key, ed_public_key, date, cached_at
 		FROM users
 		WHERE id = ?
 	`, userID)
 
 	var user domain.User
 
-	err := row.Scan(&user.ID, &user.Username, &user.DisplayName, &user.Description, &user.Avatar, &user.MlKemPublicKey, &user.EcdhPublicKey, &user.EdPublicKey, &user.Date, &user.CachedAt)
+	err := row.Scan(&user.ID, &user.Username, &user.DisplayName, &user.Description, &user.Avatar, &user.AvatarThumbhash, &user.MlKemPublicKey, &user.EcdhPublicKey, &user.EdPublicKey, &user.Date, &user.CachedAt)
 
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {

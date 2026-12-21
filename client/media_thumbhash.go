@@ -10,6 +10,7 @@ import (
 	_ "image/png"
 	"math"
 	"os"
+	"strings"
 
 	thumblib "github.com/galdor/go-thumbhash"
 	xdraw "golang.org/x/image/draw"
@@ -17,6 +18,13 @@ import (
 )
 
 const maxThumbhashDimension = 100
+
+var thumbhashEncodings = []*base64.Encoding{
+	base64.RawStdEncoding,
+	base64.StdEncoding,
+	base64.RawURLEncoding,
+	base64.URLEncoding,
+}
 
 func thumbhashNormalize(value string) (string, error) {
 	decoded, err := decodeThumbhash(value)
@@ -27,17 +35,25 @@ func thumbhashNormalize(value string) (string, error) {
 }
 
 func decodeThumbhash(value string) ([]byte, error) {
+	value = strings.TrimSpace(value)
 	if value == "" {
 		return nil, errors.New("empty thumbhash")
 	}
-	decoded, err := base64.StdEncoding.DecodeString(value)
-	if err != nil {
-		decoded, err = base64.RawStdEncoding.DecodeString(value)
-		if err != nil {
-			return nil, err
+	if len(value) > 64 {
+		return nil, errors.New("invalid thumbhash length")
+	}
+	var decoded []byte
+	var err error
+	for _, encoding := range thumbhashEncodings {
+		decoded, err = encoding.DecodeString(value)
+		if err == nil {
+			break
 		}
 	}
-	if len(decoded) < 5 || len(decoded) > 32 {
+	if err != nil {
+		return nil, err
+	}
+	if len(decoded) < 5 || len(decoded) > 25 {
 		return nil, errors.New("invalid thumbhash length")
 	}
 	var hash thumblib.Hash

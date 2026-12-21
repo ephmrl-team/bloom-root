@@ -186,6 +186,14 @@ func (c *BloomClient) EditUser(token *CancelToken, req *EditRequest) ([]byte, er
 }
 
 func (c *BloomClient) UploadAvatar(token *CancelToken, data []byte, contentType string) ([]byte, error) {
+	return c.uploadAvatar(token, data, contentType, "")
+}
+
+func (c *BloomClient) UploadAvatarWithThumbhash(token *CancelToken, data []byte, contentType, thumbhash string) ([]byte, error) {
+	return c.uploadAvatar(token, data, contentType, thumbhash)
+}
+
+func (c *BloomClient) uploadAvatar(token *CancelToken, data []byte, contentType, thumbhash string) ([]byte, error) {
 	logger.Info("user", "uploading avatar", "size", len(data))
 
 	creds, err := c.getCredentials()
@@ -204,6 +212,20 @@ func (c *BloomClient) UploadAvatar(token *CancelToken, data []byte, contentType 
 		contentType = http.DetectContentType(data)
 	}
 
+	var thumbhashPtr *string
+	if strings.TrimSpace(thumbhash) != "" {
+		normalized, err := thumbhashNormalize(thumbhash)
+		if err != nil {
+			logger.Error("user", "avatar thumbhash invalid", "user_id", creds.UserID, "error", err)
+			return nil, fmt.Errorf("%w: %v", domain.ErrAvatarThumbhash, err)
+		}
+		thumbhashPtr = &normalized
+	} else if encoded, _, _, err := encodeThumbhashBytes(data); err == nil {
+		thumbhashPtr = &encoded
+	} else {
+		logger.Warn("user", "avatar thumbhash skipped", "user_id", creds.UserID, "error", err)
+	}
+
 	upload, err := c.userManager.PresignAvatar(token.context(), contentType)
 	if err != nil {
 		logger.Error("user", "avatar presign failed", "user_id", creds.UserID, "error", err)
@@ -219,7 +241,7 @@ func (c *BloomClient) UploadAvatar(token *CancelToken, data []byte, contentType 
 		return nil, err
 	}
 
-	user, err := c.userManager.ConfirmAvatar(token.context(), upload.Key)
+	user, err := c.userManager.ConfirmAvatarWithThumbhash(token.context(), upload.Key, thumbhashPtr)
 	if err != nil {
 		logger.Error("user", "avatar confirm failed", "user_id", creds.UserID, "error", err)
 		return nil, err

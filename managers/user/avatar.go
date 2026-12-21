@@ -17,3 +17,7 @@ func (u *UserManager) UploadAvatar(ctx context.Context, upload *domain.Presigned
 func (u *UserManager) ConfirmAvatar(ctx context.Context, key string) (*domain.User, error) {
 	return u.userClient.ConfirmAvatar(ctx, key)
 }
+
+func (u *UserManager) ConfirmAvatarWithThumbhash(ctx context.Context, key string, thumbhash *string) (*domain.User, error) {
+	return u.userClient.ConfirmAvatarWithThumbhash(ctx, key, thumbhash)
+}
