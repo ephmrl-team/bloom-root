@@ -15,10 +15,13 @@ import (
 )
 
 const (
-	wsDialTimeout = 10 * time.Second
-	wsWriteWait   = 10 * time.Second
-	wsPongWait    = 45 * time.Second
-	wsPingPeriod  = 20 * time.Second
+	wsDialTimeout      = 10 * time.Second
+	wsWriteWait        = 10 * time.Second
+	wsPongWait         = 45 * time.Second
+	wsPingPeriod       = 20 * time.Second
+	wsRetryMin         = time.Second
+	wsRetryMax         = 30 * time.Second
+	wsStableConnection = 30 * time.Second
 )
 
 type WsEvent struct {
@@ -77,6 +80,12 @@ type ChatDeletedEvent struct {
 	ChatID int    `json:"chat_id"`
 }
 
+type webSocketAttemptResult struct {
+	connected bool
+	duration  time.Duration
+	err       error
+}
+
 func (m *MessageNewEvent) UnmarshalJSON(data []byte) error {
 	var helper struct {
 		Type    string             `json:"type"`
@@ -104,6 +113,15 @@ func (m *MessageNewEvent) UnmarshalJSON(data []byte) error {
 }
 
 func (c *BloomClient) startWebSocket(ctx context.Context, wsURL string) {
+	c.startWebSocketSession(ctx, wsURL, true)
+}
+
+func (c *BloomClient) ReconnectWebSocket() {
+	logger.Info("websocket", "websocket reconnect requested")
+	c.startWebSocketSession(context.Background(), c.wsURL, false)
+}
+
+func (c *BloomClient) startWebSocketSession(ctx context.Context, wsURL string, resetHistory bool) {
 	creds, err := c.getCredentials()
 	if err != nil || creds.Token == "" {
 		logger.Warn("websocket", "websocket not started", "reason", "no token")
@@ -116,6 +134,14 @@ func (c *BloomClient) startWebSocket(ctx context.Context, wsURL string) {
 	done := make(chan struct{})
 
 	c.wsCancelMu.Lock()
+	c.wsMu.Lock()
+	c.wsGeneration++
+	generation := c.wsGeneration
+	c.wsConnected = false
+	if resetHistory {
+		c.wsHasConnected = false
+	}
+	c.wsMu.Unlock()
 	if c.wsCancel != nil {
 		c.wsCancel()
 	}
@@ -123,47 +149,99 @@ func (c *BloomClient) startWebSocket(ctx context.Context, wsURL string) {
 	c.wsDone = done
 	c.wsCancelMu.Unlock()
 
-	c.wsMu.Lock()
-	c.wsConnected = false
-	c.wsHasConnected = false
-	c.wsMu.Unlock()
+	c.applyConnectionState(generation, false)
 
 	go func() {
 		defer close(done)
-		defer c.recoverBackground("websocket")
 		defer cancel()
-
-		backoff := time.Second
-
-		for {
-			select {
-			case <-wsCtx.Done():
-				return
-			case <-time.After(backoff):
-			}
-
-			creds, err := c.getCredentials()
-			if err != nil || creds.Token == "" {
-				logger.Warn("websocket", "websocket stopped", "reason", "no token")
-				return
-			}
-
-			startedAt := time.Now()
-
-			logger.Info("websocket", "websocket connecting", "backoff", backoff)
-
-			err = c.connectAndListen(wsCtx, fmt.Sprintf("%s?token=%s", wsURL, creds.Token))
-			if err != nil && time.Since(startedAt) < 5*time.Second {
-				logger.Warn("websocket", "websocket connection failed", "error", err, "backoff", backoff)
-				if backoff < 30*time.Second {
-					backoff *= 2
-				}
-				continue
-			}
-
-			backoff = time.Second
-		}
+		defer c.recoverBackground("websocket")
+		c.runWebSocketLoop(wsCtx, wsURL, generation)
 	}()
+}
+
+func (c *BloomClient) runWebSocketLoop(ctx context.Context, wsURL string, generation uint64) {
+	retryDelay := wsRetryMin
+	firstAttempt := true
+
+	for {
+		waitDelay := time.Duration(0)
+		if !firstAttempt {
+			waitDelay = retryDelay
+			if !waitForWebSocketRetry(ctx, waitDelay) {
+				return
+			}
+			retryDelay = nextWebSocketRetryDelay(waitDelay)
+		}
+		firstAttempt = false
+
+		if !c.isCurrentGeneration(generation) {
+			return
+		}
+
+		creds, err := c.getCredentials()
+		if err != nil || creds.Token == "" {
+			logger.Warn("websocket", "websocket stopped", "reason", "no token")
+			return
+		}
+		if !c.isCurrentGeneration(generation) {
+			return
+		}
+
+		logger.Info("websocket", "websocket connecting", "backoff", waitDelay)
+		result := c.runWebSocketAttempt(ctx, fmt.Sprintf("%s?token=%s", wsURL, creds.Token), generation)
+
+		if ctx.Err() != nil || !c.isCurrentGeneration(generation) {
+			return
+		}
+
+		if result.connected && result.duration >= wsStableConnection {
+			retryDelay = wsRetryMin
+		}
+
+		attemptErr := result.err
+		if attemptErr == nil {
+			attemptErr = fmt.Errorf("websocket attempt ended")
+		}
+		logger.Warn("websocket", "websocket connection failed", "error", attemptErr, "backoff", retryDelay)
+	}
+}
+
+func (c *BloomClient) runWebSocketAttempt(ctx context.Context, url string, generation uint64) (result webSocketAttemptResult) {
+	startedAt := time.Now()
+	defer func() {
+		if r := recover(); r != nil {
+			err := fmt.Errorf("websocket panic: %v", r)
+			c.reportBackgroundError(err)
+			result.err = err
+		}
+		result.duration = time.Since(startedAt)
+	}()
+
+	result.connected, result.err = c.connectAndListen(ctx, url, generation)
+	return result
+}
+
+func waitForWebSocketRetry(ctx context.Context, delay time.Duration) bool {
+	timer := time.NewTimer(delay)
+	defer timer.Stop()
+
+	select {
+	case <-ctx.Done():
+		return false
+	case <-timer.C:
+		return true
+	}
+}
+
+func nextWebSocketRetryDelay(current time.Duration) time.Duration {
+	if current >= wsRetryMax {
+		return wsRetryMax
+	}
+	next := current * 2
+	if next > wsRetryMax {
+		return wsRetryMax
+	}
+	return next
 }
 
 func (c *BloomClient) stopWebSocket() {
@@ -174,18 +252,26 @@ func (c *BloomClient) stopWebSocket() {
 	done := c.wsDone
 	c.wsCancel = nil
 	c.wsDone = nil
+
+	c.wsMu.Lock()
+	c.wsGeneration++
+	stopGeneration := c.wsGeneration
+	c.wsConnected = false
+	c.wsMu.Unlock()
+	c.wsCancelMu.Unlock()
+
 	if cancel != nil {
 		cancel()
 	}
-	c.wsCancelMu.Unlock()
-
 	if done != nil {
 		<-done
 	}
 
 	c.wsMu.Lock()
-	c.wsConnected = false
-	c.wsHasConnected = false
+	if c.wsGeneration == stopGeneration {
+		c.wsConnected = false
+		c.wsHasConnected = false
+	}
 	c.wsMu.Unlock()
 
 	c.clearActiveChat()
@@ -200,21 +286,37 @@ func (c *BloomClient) websocketDialer() *websocket.Dialer {
 	return &dialer
 }
 
-func (c *BloomClient) connectAndListen(ctx context.Context, url string) error {
+func (c *BloomClient) connectAndListen(ctx context.Context, url string, generation uint64) (connected bool, err error) {
 	endpoint := strings.Split(url, "?")[0]
+
+	if !c.isCurrentGeneration(generation) {
+		return false, context.Canceled
+	}
 
 	dialCtx, dialCancel := context.WithTimeout(ctx, wsDialTimeout)
 	conn, _, err := c.websocketDialer().DialContext(dialCtx, url, nil)
 	dialCancel()
 	if err != nil {
 		logger.Warn("websocket", "websocket dial failed", "endpoint", endpoint, "error", err)
-		return fmt.Errorf("websocket dial error: %w", err)
+		return false, fmt.Errorf("websocket dial error: %w", err)
 	}
 	defer conn.Close()
 
+	if !c.isCurrentGeneration(generation) {
+		return false, context.Canceled
+	}
+
 	c.wsConnMu.Lock()
-	c.wsConn = conn
+	c.wsMu.Lock()
+	current := c.wsGeneration == generation
+	if current {
+		c.wsConn = conn
+	}
+	c.wsMu.Unlock()
 	c.wsConnMu.Unlock()
+	if !current {
+		return false, context.Canceled
+	}
 
 	defer func() {
 		c.wsConnMu.Lock()
@@ -249,7 +351,12 @@ func (c *BloomClient) connectAndListen(ctx context.Context, url string) error {
 	}()
 
 	go func() {
-		defer c.recoverBackground("websocket-ping")
+		defer func() {
+			if r := recover(); r != nil {
+				c.reportBackgroundError(fmt.Errorf("websocket-ping panic: %v", r))
+				_ = conn.Close()
+			}
+		}()
 
 		ticker := time.NewTicker(wsPingPeriod)
 		defer ticker.Stop()
@@ -271,32 +378,38 @@ func (c *BloomClient) connectAndListen(ctx context.Context, url string) error {
 
 	c.restoreActiveChat()
 
-	reconnected := c.markConnected()
+	stateDirty := false
+	defer func() {
+		if !stateDirty {
+			return
+		}
+		logger.Info("websocket", "websocket disconnected", "endpoint", endpoint)
+		c.applyConnectionState(generation, false)
+	}()
+
+	stateDirty = true
+	connected = true
+	reconnected, applied := c.applyConnectionState(generation, true)
+	if !applied {
+		connected = false
+		stateDirty = false
+		return false, context.Canceled
+	}
 	if reconnected {
 		logger.Info("websocket", "websocket reconnected", "endpoint", endpoint)
 	} else {
 		logger.Success("websocket", "websocket connected", "endpoint", endpoint)
 	}
 
-	c.notifyConnectionState(true)
-	if reconnected {
-		c.notifyReconnect()
-	}
-	defer func() {
-		logger.Info("websocket", "websocket disconnected", "endpoint", endpoint)
-		c.markDisconnected()
-		c.notifyConnectionState(false)
-	}()
-
 	for {
 		select {
 		case <-ctx.Done():
-			return ctx.Err()
+			return connected, ctx.Err()
 		default:
 			_, message, err := conn.ReadMessage()
 			if err != nil {
 				logger.Warn("websocket", "websocket read failed", "endpoint", endpoint, "error", err)
-				return fmt.Errorf("websocket read error: %w", err)
+				return connected, fmt.Errorf("websocket read error: %w", err)
 			}
 
 			_ = conn.SetReadDeadline(time.Now().Add(wsPongWait))
@@ -413,20 +526,36 @@ func (c *BloomClient) connectAndListen(ctx context.Context, url string) error {
 	}
 }
 
-func (c *BloomClient) markConnected() bool {
+func (c *BloomClient) isCurrentGeneration(generation uint64) bool {
 	c.wsMu.Lock()
 	defer c.wsMu.Unlock()
 
-	reconnected := c.wsHasConnected
-	c.wsConnected = true
-	c.wsHasConnected = true
-	return reconnected
+	return c.wsGeneration == generation
 }
 
-func (c *BloomClient) markDisconnected() {
+func (c *BloomClient) applyConnectionState(generation uint64, connected bool) (reconnected bool, applied bool) {
+	c.wsNotifyMu.Lock()
+	defer c.wsNotifyMu.Unlock()
+
 	c.wsMu.Lock()
-	c.wsConnected = false
+	if c.wsGeneration != generation {
+		c.wsMu.Unlock()
+		return false, false
+	}
+	if connected {
+		reconnected = c.wsHasConnected
+		c.wsConnected = true
+		c.wsHasConnected = true
+	} else {
+		c.wsConnected = false
+	}
 	c.wsMu.Unlock()
+
+	c.notifyConnectionState(connected)
+	if connected && reconnected {
+		c.notifyReconnect()
+	}
+	return reconnected, true
 }
 
 func (c *BloomClient) IsWebSocketConnected() bool {

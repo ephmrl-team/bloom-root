@@ -120,6 +120,8 @@ type BloomClient struct {
 	wsDone             chan struct{}
 	wsCancelMu         sync.Mutex
 	wsHasConnected     bool
+	wsGeneration       uint64
+	wsNotifyMu         sync.Mutex
 	connectionListener ConnectionListener
 
 	activeChatID int
