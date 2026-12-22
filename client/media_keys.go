@@ -16,8 +16,7 @@ func (c *BloomClient) storeMediaKeysFromContent(content []byte) {
 	if !ok {
 		return
 	}
-	for i := range envelope.Attachments {
-		attachment := envelope.Attachments[i]
+	for _, attachment := range mappers.AllEnvelopeAttachments(envelope) {
 		if attachment.ID == "" || attachment.FileKey == "" {
 			continue
 		}

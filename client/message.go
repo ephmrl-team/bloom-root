@@ -371,25 +371,27 @@ func (c *BloomClient) sendMessageOnce(ctx context.Context, chatID int, replyToID
 		return nil, err
 	}
 
+	sendContent := c.prepareMessageContent(ctx, content)
+
 	if clientMessageID == "" {
-		clientMessageID, err = c.pendingClientMessageID(chatID, replyToID, content)
+		clientMessageID, err = c.pendingClientMessageID(chatID, replyToID, sendContent)
 		if err != nil {
 			logger.Error("message", "client message id failed", "chat_id", chatID, "error", err)
 			return nil, err
 		}
 	}
 
-	message, err := c.messageManager.Send(ctx, clientMessageID, content, chatID, replyToID, chat.ChatKey, chat.SyncKey, userIdentity, recipientIdentity)
+	message, err := c.messageManager.Send(ctx, clientMessageID, sendContent, chatID, replyToID, chat.ChatKey, chat.SyncKey, userIdentity, recipientIdentity)
 	if err != nil {
 		logger.Error("message", "message send failed", "chat_id", chatID, "client_message_id", clientMessageID, "error", err)
-		if rememberErr := c.rememberPendingSend(chatID, replyToID, content, clientMessageID); rememberErr != nil {
+		if rememberErr := c.rememberPendingSend(chatID, replyToID, sendContent, clientMessageID); rememberErr != nil {
 			logger.Error("message", "pending send save failed", "chat_id", chatID, "client_message_id", clientMessageID, "error", rememberErr)
 			return nil, fmt.Errorf("%w: failed to remember pending send: %w", err, rememberErr)
 		}
 		if saveErr := c.database.SaveUnsentMessage(&domain.UnsentMessage{
 			ChatID:          chatID,
 			ReplyTo:         replyToID,
-			Content:         content,
+			Content:         sendContent,
 			ClientMessageID: clientMessageID,
 			CreatedAt:       time.Now().UTC(),
 		}); saveErr != nil {
@@ -421,7 +423,7 @@ func (c *BloomClient) sendMessageOnce(ctx context.Context, chatID int, replyToID
 		}
 	}
 
-	if err := c.forgetPendingSend(chatID, replyToID, content); err != nil {
+	if err := c.forgetPendingSend(chatID, replyToID, sendContent); err != nil {
 		logger.Error("message", "pending send delete failed", "chat_id", chatID, "message_id", message.ID, "error", err)
 		return nil, err
 	}
@@ -436,19 +438,20 @@ func (c *BloomClient) sendMessageOnce(ctx context.Context, chatID int, replyToID
 
 	c.notifyChatsUpdated()
 
-	c.storeMediaKeysFromContent([]byte(content))
+	c.storeMediaKeysFromContent([]byte(sendContent))
 	if message.ReplyToMessage != nil {
 		c.storeMediaKeysFromContent(message.ReplyToMessage.Content)
 	}
 
 	var replyTo *domain.DecryptedMessage
 	if message.ReplyToMessage != nil {
-		replyContent, replyAttachments := mappers.DecodeMessageContent(message.ReplyToMessage.Content)
+		replyContent, replyAttachments, replyPreview := mappers.DecodeMessageContent(message.ReplyToMessage.Content)
 		replyTo = &domain.DecryptedMessage{
 			ID:              message.ReplyToMessage.ID,
 			ChatID:          chatID,
 			Content:         replyContent,
 			Attachments:     replyAttachments,
+			Preview:         replyPreview,
 			AuthorID:        message.ReplyToMessage.AuthorID,
 			Timestamp:       message.ReplyToMessage.Timestamp,
 			CreatedAt:       message.ReplyToMessage.CreatedAt,
@@ -458,7 +461,7 @@ func (c *BloomClient) sendMessageOnce(ctx context.Context, chatID int, replyToID
 		}
 	}
 
-	messageContent, messageAttachments := mappers.DecodeMessageContent([]byte(content))
+	messageContent, messageAttachments, messagePreview := mappers.DecodeMessageContent([]byte(sendContent))
 
 	logger.Success("message", "message sent", "chat_id", chatID, "message_id", message.ID, "author_id", userIdentity.ID, "reply_id", replyToValue(replyToID))
 
@@ -468,6 +471,7 @@ func (c *BloomClient) sendMessageOnce(ctx context.Context, chatID int, replyToID
 			ChatID:          chatID,
 			Content:         messageContent,
 			Attachments:     messageAttachments,
+			Preview:         messagePreview,
 			AuthorID:        userIdentity.ID,
 			Timestamp:       message.Timestamp,
 			CreatedAt:       message.CreatedAt,

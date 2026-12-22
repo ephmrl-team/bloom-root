@@ -1,6 +1,7 @@
 package client
 
 import (
+	"context"
 	"crypto/rand"
 	"encoding/base64"
 	"encoding/hex"
@@ -33,6 +34,20 @@ func (c *BloomClient) UploadMedia(token *CancelToken, input *domain.MediaUploadI
 		return nil, err
 	}
 	defer bloomcrypto.Zero(creds.MasterKey)
+
+	attachment, err := c.uploadMedia(token.context(), creds, input)
+	if err != nil {
+		return nil, err
+	}
+	attachmentJSON, err := json.Marshal(attachment)
+	if err != nil {
+		logger.Error("media", "upload marshal failed", "user_id", creds.UserID, "error", err)
+		return nil, err
+	}
+	return attachmentJSON, nil
+}
+
+func (c *BloomClient) uploadMedia(ctx context.Context, creds *domain.SavedCredentials, input *domain.MediaUploadInput) (*domain.MediaAttachment, error) {
 	if input == nil {
 		logger.Error("media", "upload failed", "user_id", creds.UserID, "reason", "input is nil")
 		return nil, domain.ErrInvalidMedia
@@ -194,7 +209,6 @@ func (c *BloomClient) UploadMedia(token *CancelToken, input *domain.MediaUploadI
 		return nil, domain.ErrInvalidMedia
 	}
 
-	ctx := token.context()
 	presigned, err := c.mediaManager.Presign(ctx, contentKeyHex, encryptedSize)
 	if err != nil {
 		logger.Error("media", "upload presign failed", "user_id", creds.UserID, "error", err)
@@ -267,18 +281,13 @@ func (c *BloomClient) UploadMedia(token *CancelToken, input *domain.MediaUploadI
 	}
 	attachment.EncryptedSize = confirmedSize
 
-	if err := c.database.SaveMediaKey(fileIDHex, base64.StdEncoding.EncodeToString(fileKey)); err != nil {
+	fileKeyEncoded := base64.StdEncoding.EncodeToString(fileKey)
+	if err := c.database.SaveMediaKey(fileIDHex, fileKeyEncoded); err != nil {
 		logger.Error("media", "upload key save failed", "user_id", creds.UserID, "file_id", fileIDHex, "error", err)
-		return nil, err
-	}
-
-	attachmentJSON, err := json.Marshal(attachment)
-	if err != nil {
-		logger.Error("media", "upload marshal failed", "user_id", creds.UserID, "error", err)
 		return nil, err
 	}
 
 	logger.Success("media", "upload completed", "user_id", creds.UserID, "file_id", attachment.ID, "size", plainSize, "encrypted_size", confirmedSize)
 
-	return attachmentJSON, nil
+	return &attachment, nil
 }

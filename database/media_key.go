@@ -15,8 +15,7 @@ func saveMediaKeysTx(tx *sql.Tx, content []byte) {
 		return
 	}
 	now := time.Now().UTC()
-	for i := range envelope.Attachments {
-		attachment := envelope.Attachments[i]
+	for _, attachment := range mappers.AllEnvelopeAttachments(envelope) {
 		if attachment.ID == "" || attachment.FileKey == "" {
 			continue
 		}

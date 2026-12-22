@@ -14,22 +14,47 @@ func ParseMediaEnvelope(content []byte) (*domain.MediaEnvelope, bool) {
 	if err := json.Unmarshal(content, &envelope); err != nil {
 		return nil, false
 	}
-	if envelope.Type != domain.MediaEnvelopeType || envelope.Version != domain.MediaEnvelopeVersion || len(envelope.Attachments) == 0 {
+	if envelope.Type != domain.MediaEnvelopeType || envelope.Version != domain.MediaEnvelopeVersion || (len(envelope.Attachments) == 0 && envelope.Preview == nil) {
 		return nil, false
 	}
 	return &envelope, true
 }
 
-func DecodeMessageContent(content []byte) (string, []domain.MediaAttachment) {
+func AllEnvelopeAttachments(envelope *domain.MediaEnvelope) []domain.MediaEnvelopeAttachment {
+	if envelope == nil {
+		return nil
+	}
+	attachments := make([]domain.MediaEnvelopeAttachment, 0, len(envelope.Attachments)+1)
+	attachments = append(attachments, envelope.Attachments...)
+	if envelope.Preview != nil && envelope.Preview.Image != nil {
+		attachments = append(attachments, *envelope.Preview.Image)
+	}
+	return attachments
+}
+
+func DecodeMessageContent(content []byte) (string, []domain.MediaAttachment, *domain.LinkPreview) {
 	envelope, ok := ParseMediaEnvelope(content)
 	if !ok {
-		return string(content), nil
+		return string(content), nil, nil
 	}
 	attachments := make([]domain.MediaAttachment, 0, len(envelope.Attachments))
 	for i := range envelope.Attachments {
 		attachments = append(attachments, envelope.Attachments[i].MediaAttachment)
 	}
-	return envelope.Text, attachments
+	var preview *domain.LinkPreview
+	if envelope.Preview != nil {
+		preview = &domain.LinkPreview{
+			URL:         envelope.Preview.URL,
+			Title:       envelope.Preview.Title,
+			Description: envelope.Preview.Description,
+			SiteName:    envelope.Preview.SiteName,
+		}
+		if envelope.Preview.Image != nil {
+			image := envelope.Preview.Image.MediaAttachment
+			preview.Image = &image
+		}
+	}
+	return envelope.Text, attachments, preview
 }
 
 func ConvertRawMessageToEncryptedMessage(ciphertext, nonce, salt, version string) (*messages.EncryptedMessage, error) {
@@ -71,13 +96,14 @@ func MapDomainMessageToDecrypted(msg *domain.Message) domain.DecryptedMessageWit
 		timestamp = createdAt.UnixMilli()
 	}
 
-	content, attachments := DecodeMessageContent(msg.Content)
+	content, attachments, preview := DecodeMessageContent(msg.Content)
 	decrypted := domain.DecryptedMessageWithReply{
 		DecryptedMessage: domain.DecryptedMessage{
 			ID:              msg.ID,
 			ChatID:          msg.ChatID,
 			Content:         content,
 			Attachments:     attachments,
+			Preview:         preview,
 			AuthorID:        msg.AuthorID,
 			Timestamp:       timestamp,
 			CreatedAt:       createdAt,
@@ -97,12 +123,13 @@ func MapDomainMessageToDecrypted(msg *domain.Message) domain.DecryptedMessageWit
 			replyTimestamp = replyCreatedAt.UnixMilli()
 		}
 
-		replyContent, replyAttachments := DecodeMessageContent(msg.ReplyToMessage.Content)
+		replyContent, replyAttachments, replyPreview := DecodeMessageContent(msg.ReplyToMessage.Content)
 		decrypted.ReplyTo = &domain.DecryptedMessage{
 			ID:              msg.ReplyToMessage.ID,
 			ChatID:          msg.ChatID,
 			Content:         replyContent,
 			Attachments:     replyAttachments,
+			Preview:         replyPreview,
 			AuthorID:        msg.ReplyToMessage.AuthorID,
 			Timestamp:       replyTimestamp,
 			CreatedAt:       replyCreatedAt,

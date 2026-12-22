@@ -4,9 +4,11 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/ephmrl-team/bloom-root/domain"
+	"github.com/ephmrl-team/bloom-root/mappers"
 	"github.com/google/uuid"
 )
 
@@ -21,8 +23,20 @@ type inflightSend struct {
 	err     error
 }
 
+func pendingContentKey(content string) string {
+	envelope, ok := mappers.ParseMediaEnvelope([]byte(content))
+	if !ok {
+		return content
+	}
+	parts := []string{envelope.Text}
+	for i := range envelope.Attachments {
+		parts = append(parts, envelope.Attachments[i].ID)
+	}
+	return strings.Join(parts, "\x00")
+}
+
 func pendingSendHash(chatID, replyTo int, content string) string {
-	sum := sha256.Sum256([]byte(fmt.Sprintf("%d:%d:%s", chatID, replyTo, content)))
+	sum := sha256.Sum256([]byte(fmt.Sprintf("%d:%d:%s", chatID, replyTo, pendingContentKey(content))))
 	return hex.EncodeToString(sum[:])
 }
 

@@ -36,11 +36,28 @@ type MediaEnvelopeAttachment struct {
 	FileKey string `json:"file_key"`
 }
 
+type MediaEnvelopePreview struct {
+	URL         string                   `json:"url"`
+	Title       string                   `json:"title,omitempty"`
+	Description string                   `json:"description,omitempty"`
+	SiteName    string                   `json:"site_name,omitempty"`
+	Image       *MediaEnvelopeAttachment `json:"image,omitempty"`
+}
+
 type MediaEnvelope struct {
 	Type        string                    `json:"type"`
 	Version     int                       `json:"v"`
 	Text        string                    `json:"text,omitempty"`
 	Attachments []MediaEnvelopeAttachment `json:"attachments"`
+	Preview     *MediaEnvelopePreview     `json:"preview,omitempty"`
+}
+
+type LinkPreview struct {
+	URL         string           `json:"url"`
+	Title       string           `json:"title,omitempty"`
+	Description string           `json:"description,omitempty"`
+	SiteName    string           `json:"site_name,omitempty"`
+	Image       *MediaAttachment `json:"image,omitempty"`
 }
 
 type MediaUploadInput struct {

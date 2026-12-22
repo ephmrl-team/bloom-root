@@ -154,6 +154,7 @@ type DecryptedMessage struct {
 	ChatID          int               `json:"chat_id"`
 	Content         string            `json:"content"`
 	Attachments     []MediaAttachment `json:"attachments,omitempty"`
+	Preview         *LinkPreview      `json:"preview,omitempty"`
 	AuthorID        string            `json:"author_id"`
 	Timestamp       int64             `json:"timestamp"`
 	CreatedAt       time.Time         `json:"created_at"`

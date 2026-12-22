@@ -38,9 +38,10 @@ func (c *BloomClient) GetUnsentMessages(chatID int) ([]byte, error) {
 	}
 
 	for i := range messages {
-		content, attachments := mappers.DecodeMessageContent([]byte(messages[i].Content))
+		content, attachments, preview := mappers.DecodeMessageContent([]byte(messages[i].Content))
 		messages[i].Content = content
 		messages[i].Attachments = attachments
+		messages[i].Preview = preview
 	}
 
 	messagesJSON, err := json.Marshal(messages)
