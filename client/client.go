@@ -54,6 +54,10 @@ type MessagesDeletedListener interface {
 	OnMessagesDeleted(messagesDeletedJSON []byte)
 }
 
+type LinkPreviewListener interface {
+	OnLinkPreviewUpdated(linkPreviewJSON []byte)
+}
+
 type TypingListener interface {
 	OnTypingUpdated(typingJSON []byte)
 }
@@ -99,6 +103,7 @@ type BloomClient struct {
 	messagesListener        MessagesListener
 	messagesSeenListener    MessagesSeenListener
 	messagesDeletedListener MessagesDeletedListener
+	linkPreviewListener     LinkPreviewListener
 	typingListener          TypingListener
 	userListener            UserListener
 	reconnectListener       ReconnectListener
@@ -141,6 +146,10 @@ type BloomClient struct {
 
 	sendMu       sync.Mutex
 	sendInflight map[string]*inflightSend
+
+	linkPreviewMu  sync.Mutex
+	linkPreviews   map[int]*linkPreviewEntry
+	linkPreviewGen uint64
 }
 
 type Option func(*clientOptions)
@@ -276,6 +285,7 @@ func (c *BloomClient) Close() error {
 	logger.Info("client", "closing")
 
 	c.CancelExchange()
+	c.cancelAllLinkPreviews()
 	c.stopWebSocket()
 	c.StopChatsSync()
 

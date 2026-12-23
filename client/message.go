@@ -335,6 +335,9 @@ func (c *BloomClient) sendMessage(ctx context.Context, chatID int, replyToID *in
 func (c *BloomClient) sendMessageOnce(ctx context.Context, chatID int, replyToID *int, content, clientMessageID string) (*domain.DecryptedMessageWithReply, error) {
 	logger.Info("message", "message send started", "chat_id", chatID, "reply_id", replyToValue(replyToID), "content_length", len(content))
 
+	sendContent := c.prepareMessageContent(chatID, content)
+	c.cancelLinkPreview(chatID)
+
 	creds, err := c.getCredentials()
 	if err != nil {
 		logger.Error("message", "message send failed", "chat_id", chatID, "error", err)
@@ -370,8 +373,6 @@ func (c *BloomClient) sendMessageOnce(ctx context.Context, chatID int, replyToID
 		logger.Error("message", "user identity build failed", "chat_id", chatID, "user_id", creds.UserID, "error", err)
 		return nil, err
 	}
-
-	sendContent := c.prepareMessageContent(ctx, content)
 
 	if clientMessageID == "" {
 		clientMessageID, err = c.pendingClientMessageID(chatID, replyToID, sendContent)
