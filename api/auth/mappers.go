@@ -5,8 +5,10 @@ import (
 	"encoding/json"
 
 	"github.com/cloudflare/circl/sign/ed448"
+	"github.com/ephmrl-team/bloom-root/crypto"
 	"github.com/ephmrl-team/bloom-root/domain"
 	"github.com/slipe-fun/skid-v4/pkg/identity"
+	"github.com/slipe-fun/skid-v4/pkg/protocol"
 )
 
 func NewKeysRequest(
@@ -127,5 +129,51 @@ func NewFinishLoginRequest(user *identity.User, secretKeys *identity.SecretKeys,
 	return &domain.FinishLoginRequest{
 		UserID:    user.ID,
 		Signature: base64.StdEncoding.EncodeToString(signature),
+	}, nil
+}
+
+func NewRecoveryKeyRotationRequest(
+	user *identity.User,
+	secretKeys *identity.SecretKeys,
+	oldLookupID, newLookupID, challenge string,
+	encryptedMasterKey *identity.EncryptedMasterKey,
+) (*domain.RecoveryKeyRotationRequest, error) {
+	version, err := protocol.Parse(encryptedMasterKey.Version)
+	if err != nil {
+		return nil, err
+	}
+
+	if err := version.Check(); err != nil {
+		return nil, err
+	}
+
+	message := crypto.ConcatBytes(
+		version.Bytes(),
+		encryptedMasterKey.Ciphertext,
+		encryptedMasterKey.Nonce,
+		encryptedMasterKey.Salt,
+		encryptedMasterKey.Signature,
+		user.PublicKeys.MlKem768,
+		user.PublicKeys.X448,
+		user.PublicKeys.Ed448,
+		[]byte(challenge),
+		[]byte(oldLookupID),
+		[]byte(newLookupID),
+	)
+
+	signature := ed448.Sign(secretKeys.Ed448, message, version.Label("recovery_key_rotation"))
+
+	return &domain.RecoveryKeyRotationRequest{
+		Challenge:       challenge,
+		OldAuthLookupID: oldLookupID,
+		NewAuthLookupID: newLookupID,
+		EncryptedMasterKey: domain.EncryptedKey{
+			Version:    base64.StdEncoding.EncodeToString(encryptedMasterKey.Version),
+			Ciphertext: base64.StdEncoding.EncodeToString(encryptedMasterKey.Ciphertext),
+			Nonce:      base64.StdEncoding.EncodeToString(encryptedMasterKey.Nonce),
+			Salt:       base64.StdEncoding.EncodeToString(encryptedMasterKey.Salt),
+			Signature:  base64.StdEncoding.EncodeToString(encryptedMasterKey.Signature),
+		},
+		Proof: base64.StdEncoding.EncodeToString(signature),
 	}, nil
 }

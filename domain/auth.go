@@ -27,3 +27,15 @@ type FinishLoginRequest struct {
 	UserID    string `json:"user_id"`
 	Signature string `json:"signature"`
 }
+
+type RecoveryKeyRotationBeginResponse struct {
+	Challenge string `json:"challenge"`
+}
+
+type RecoveryKeyRotationRequest struct {
+	Challenge          string       `json:"challenge"`
+	OldAuthLookupID    string       `json:"old_auth_lookup_id"`
+	NewAuthLookupID    string       `json:"new_auth_lookup_id"`
+	EncryptedMasterKey EncryptedKey `json:"encrypted_master_key"`
+	Proof              string       `json:"proof"`
+}
