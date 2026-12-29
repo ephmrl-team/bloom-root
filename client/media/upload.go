@@ -224,7 +224,18 @@ func (c *MediaClient) UploadMediaWithCredentials(ctx context.Context, creds *dom
 		logger.Error("media", "upload failed", "user_id", creds.UserID, "error", err)
 		return nil, err
 	}
-	uploadErr := c.runtime.MediaManager.Upload(ctx, presigned.Upload, encryptedFile, encryptedSize, nil)
+	uploadErr := c.runtime.MediaManager.Upload(ctx, presigned.Upload, encryptedFile, encryptedSize, func(received, total int64) {
+		totalSize := encryptedSize
+		if totalSize <= 0 {
+			totalSize = total
+		}
+		c.notifyMediaProgress(core.MediaProgressEvent{
+			Type:     core.MediaProgressUpload,
+			FileID:   fileIDHex,
+			Received: received,
+			Total:    totalSize,
+		})
+	})
 	_ = encryptedFile.Close()
 	if uploadErr != nil {
 		logger.Error("media", "upload failed", "user_id", creds.UserID, "error", uploadErr)

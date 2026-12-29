@@ -34,6 +34,22 @@ type RecordingListener interface {
 	OnRecordingUpdated(recordingProto []byte)
 }
 
+const (
+	MediaProgressUpload   = "upload"
+	MediaProgressDownload = "download"
+)
+
+type MediaProgressEvent struct {
+	Type     string
+	FileID   string
+	Received int64
+	Total    int64
+}
+
+type MediaProgressListener interface {
+	OnMediaProgress(event MediaProgressEvent)
+}
+
 type ReconnectListener interface {
 	OnReconnect()
 }

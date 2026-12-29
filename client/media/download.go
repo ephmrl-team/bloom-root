@@ -104,7 +104,18 @@ func (c *MediaClient) DownloadMedia(token *core.CancelToken, attachment *domain.
 		}
 	}()
 
-	body, _, err := c.runtime.MediaManager.Download(token.Context(), normalized.FileURL, nil)
+	body, _, err := c.runtime.MediaManager.Download(token.Context(), normalized.FileURL, func(received, total int64) {
+		totalSize := normalized.EncryptedSize
+		if totalSize <= 0 {
+			totalSize = total
+		}
+		c.notifyMediaProgress(core.MediaProgressEvent{
+			Type:     core.MediaProgressDownload,
+			FileID:   normalized.ID,
+			Received: received,
+			Total:    totalSize,
+		})
+	})
 	if err != nil {
 		logger.Error("media", "download failed", "user_id", creds.UserID, "error", err)
 		return nil, err

@@ -54,6 +54,8 @@ type MessagesDeletedListener = core.MessagesDeletedListener
 type LinkPreviewListener = core.LinkPreviewListener
 type TypingListener = core.TypingListener
 type RecordingListener = core.RecordingListener
+type MediaProgressListener = core.MediaProgressListener
+type MediaProgressEvent = core.MediaProgressEvent
 type ReconnectListener = core.ReconnectListener
 type ConnectionListener = core.ConnectionListener
 type BackgroundErrorListener = core.BackgroundErrorListener
@@ -65,6 +67,11 @@ type RegisterResult = auth.RegisterResult
 type LoginResult = auth.LoginResult
 type CancelToken = core.CancelToken
 type DialContextFunc = core.DialContextFunc
+
+const (
+	MediaProgressUpload   = core.MediaProgressUpload
+	MediaProgressDownload = core.MediaProgressDownload
+)
 
 func NewCancelToken() *CancelToken {
 	return core.NewCancelToken()
