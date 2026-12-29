@@ -1,12 +1,13 @@
 package client
 
 import (
-	"encoding/json"
 	"fmt"
 	"time"
 
 	"github.com/ephmrl-team/bloom-root/domain"
 	"github.com/ephmrl-team/bloom-root/logger"
+	"github.com/ephmrl-team/bloom-root/mappers"
+	"github.com/ephmrl-team/bloom-root/protocol"
 )
 
 func (c *BloomClient) GetDraft(chatID int) ([]byte, error) {
@@ -30,7 +31,7 @@ func (c *BloomClient) GetDraft(chatID int) ([]byte, error) {
 		draft = &domain.Draft{ChatID: chatID}
 	}
 
-	draftJSON, err := json.Marshal(draft)
+	draftProto, err := protocol.Marshal(mappers.MapDraftToProto(draft))
 	if err != nil {
 		logger.Error("draft", "draft marshal failed", "chat_id", chatID, "error", err)
 		return nil, err
@@ -38,7 +39,7 @@ func (c *BloomClient) GetDraft(chatID int) ([]byte, error) {
 
 	logger.Success("draft", "draft loaded", "chat_id", chatID, "content_length", len(draft.Content))
 
-	return draftJSON, nil
+	return draftProto, nil
 }
 
 func (c *BloomClient) SaveDraft(chatID int, content string) ([]byte, error) {
@@ -57,13 +58,13 @@ func (c *BloomClient) SaveDraft(chatID int, content string) ([]byte, error) {
 			logger.Error("draft", "draft save failed", "chat_id", chatID, "error", err)
 			return nil, err
 		}
-		draftJSON, err := json.Marshal(&domain.Draft{ChatID: chatID})
+		draftProto, err := protocol.Marshal(mappers.MapDraftToProto(&domain.Draft{ChatID: chatID}))
 		if err != nil {
 			logger.Error("draft", "draft marshal failed", "chat_id", chatID, "error", err)
 			return nil, err
 		}
 		logger.Success("draft", "draft cleared", "chat_id", chatID)
-		return draftJSON, nil
+		return draftProto, nil
 	}
 
 	draft := &domain.Draft{
@@ -76,7 +77,7 @@ func (c *BloomClient) SaveDraft(chatID int, content string) ([]byte, error) {
 		return nil, err
 	}
 
-	draftJSON, err := json.Marshal(draft)
+	draftProto, err := protocol.Marshal(mappers.MapDraftToProto(draft))
 	if err != nil {
 		logger.Error("draft", "draft marshal failed", "chat_id", chatID, "error", err)
 		return nil, err
@@ -84,7 +85,7 @@ func (c *BloomClient) SaveDraft(chatID int, content string) ([]byte, error) {
 
 	logger.Success("draft", "draft saved", "chat_id", chatID, "content_length", len(content))
 
-	return draftJSON, nil
+	return draftProto, nil
 }
 
 func (c *BloomClient) DeleteDraft(chatID int) ([]byte, error) {
@@ -103,10 +104,7 @@ func (c *BloomClient) DeleteDraft(chatID int) ([]byte, error) {
 		return nil, err
 	}
 
-	resultJSON, err := json.Marshal(map[string]any{
-		"deleted": true,
-		"chat_id": chatID,
-	})
+	resultProto, err := protocol.Marshal(&protocol.DeletedDraft{Deleted: true, ChatId: int64(chatID)})
 	if err != nil {
 		logger.Error("draft", "draft delete marshal failed", "chat_id", chatID, "error", err)
 		return nil, err
@@ -114,5 +112,5 @@ func (c *BloomClient) DeleteDraft(chatID int) ([]byte, error) {
 
 	logger.Success("draft", "draft deleted", "chat_id", chatID)
 
-	return resultJSON, nil
+	return resultProto, nil
 }

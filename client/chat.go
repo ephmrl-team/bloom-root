@@ -4,7 +4,6 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"sort"
@@ -14,6 +13,7 @@ import (
 	"github.com/ephmrl-team/bloom-root/domain"
 	"github.com/ephmrl-team/bloom-root/logger"
 	"github.com/ephmrl-team/bloom-root/mappers"
+	"github.com/ephmrl-team/bloom-root/protocol"
 )
 
 type CreateChatRequest struct {
@@ -22,13 +22,50 @@ type CreateChatRequest struct {
 
 type ChatResponse struct {
 	domain.RawChat
-	Me                []byte                            `json:"me"`
-	Recipient         []byte                            `json:"recipient"`
-	LastMessage       *domain.DecryptedMessageWithReply `json:"last_message,omitempty"`
-	LastReadMessage   *domain.DecryptedMessageWithReply `json:"last_read_message,omitempty"`
-	LastReadMessageID int                               `json:"last_read_message_id,omitempty"`
-	UnreadCount       int                               `json:"unread_count"`
-	ChatFingerprint   string                            `json:"chat_fingerprint,omitempty"`
+	Me                *domain.User
+	Recipient         *domain.User
+	LastMessage       *domain.DecryptedMessageWithReply
+	LastReadMessage   *domain.DecryptedMessageWithReply
+	LastReadMessageID int
+	UnreadCount       int
+	ChatFingerprint   string
+}
+
+func mapChatResponseToProto(response *ChatResponse) *protocol.Chat {
+	if response == nil {
+		return nil
+	}
+	chat := &protocol.Chat{
+		Id:                int64(response.ID),
+		Handshake:         mappers.MapHandshakeToProto(response.Handshake),
+		Title:             response.Title,
+		Type:              response.Type,
+		CreatedAt:         mappers.MapTimeToProto(response.CreatedAt),
+		Online:            response.Online,
+		LastSeenAt:        mappers.MapTimePtrToProto(response.LastSeenAt),
+		IsMuted:           response.IsMuted,
+		IsPinned:          response.IsPinned,
+		PinnedAt:          mappers.MapTimePtrToProto(response.PinnedAt),
+		Me:                mappers.MapUserToProto(response.Me),
+		Recipient:         mappers.MapUserToProto(response.Recipient),
+		LastMessage:       mappers.MapDecryptedMessageWithReplyToProto(response.LastMessage),
+		LastReadMessage:   mappers.MapDecryptedMessageWithReplyToProto(response.LastReadMessage),
+		LastReadMessageId: int64(response.LastReadMessageID),
+		UnreadCount:       int64(response.UnreadCount),
+		ChatFingerprint:   response.ChatFingerprint,
+	}
+	if response.Members != nil {
+		chat.Members = mappers.MapUserSliceToProto(*response.Members)
+	}
+	return chat
+}
+
+func mapChatResponsesToProto(chats []ChatResponse) *protocol.ChatList {
+	list := &protocol.ChatList{Chats: make([]*protocol.Chat, 0, len(chats))}
+	for index := range chats {
+		list.Chats = append(list.Chats, mapChatResponseToProto(&chats[index]))
+	}
+	return list
 }
 
 func chatFingerprint(chatKey []byte) string {
@@ -55,7 +92,7 @@ func (c *BloomClient) CreateChat(token *CancelToken, receiverUser *CreateChatReq
 		return nil, err
 	}
 
-	createdChatJSON, err := json.Marshal(createdChat)
+	createdChatProto, err := protocol.Marshal(mapChatResponseToProto(createdChat))
 	if err != nil {
 		logger.Error("chat", "create chat marshal failed", "error", err)
 		return nil, err
@@ -63,7 +100,7 @@ func (c *BloomClient) CreateChat(token *CancelToken, receiverUser *CreateChatReq
 
 	logger.Success("chat", "chat created", "chat_id", createdChat.ID)
 
-	return createdChatJSON, nil
+	return createdChatProto, nil
 }
 
 func (c *BloomClient) GetChats(token *CancelToken) ([]byte, error) {
@@ -80,7 +117,7 @@ func (c *BloomClient) GetChats(token *CancelToken) ([]byte, error) {
 		return nil, err
 	}
 
-	chatsJSON, err := json.Marshal(chats)
+	chatsProto, err := protocol.Marshal(mapChatResponsesToProto(*chats))
 	if err != nil {
 		logger.Error("chat", "get chats marshal failed", "error", err)
 		return nil, err
@@ -88,7 +125,7 @@ func (c *BloomClient) GetChats(token *CancelToken) ([]byte, error) {
 
 	logger.Success("chat", "chats loaded", "count", len(*chats))
 
-	return chatsJSON, nil
+	return chatsProto, nil
 }
 
 func (c *BloomClient) GetLocalChats() ([]byte, error) {
@@ -103,7 +140,7 @@ func (c *BloomClient) GetLocalChats() ([]byte, error) {
 		return nil, err
 	}
 
-	chatsJSON, err := json.Marshal(chats)
+	chatsProto, err := protocol.Marshal(mapChatResponsesToProto(chats))
 	if err != nil {
 		logger.Error("chat", "get local chats marshal failed", "error", err)
 		return nil, err
@@ -111,7 +148,7 @@ func (c *BloomClient) GetLocalChats() ([]byte, error) {
 
 	logger.Success("chat", "local chats loaded", "count", len(chats))
 
-	return chatsJSON, nil
+	return chatsProto, nil
 }
 
 func (c *BloomClient) RegisterChatsListener(listener ChatsListener) {
@@ -384,7 +421,7 @@ func (c *BloomClient) createChat(ctx context.Context, receiverUser *CreateChatRe
 
 	c.applyUserBlockState(recipient)
 
-	recipientJSON, err := json.Marshal(recipient)
+	me, err := decodeStoredUser(creds.UserJSON)
 	if err != nil {
 		logger.Error("chat", "chat creation failed", "chat_id", createdChat.ID, "error", err)
 		return nil, err
@@ -392,8 +429,8 @@ func (c *BloomClient) createChat(ctx context.Context, receiverUser *CreateChatRe
 
 	response := ChatResponse{
 		RawChat:         createdChat.RawChat,
-		Me:              creds.UserJSON,
-		Recipient:       recipientJSON,
+		Me:              me,
+		Recipient:       recipient,
 		ChatFingerprint: chatFingerprint(chatKey),
 	}
 
@@ -423,6 +460,11 @@ func (c *BloomClient) getChatsContext(ctx context.Context) (*[]ChatResponse, err
 	}
 
 	blockedUsers := c.getBlockedUserSet()
+
+	me, err := decodeStoredUser(creds.UserJSON)
+	if err != nil {
+		return nil, err
+	}
 
 	userIdentity, err := mappers.ConvertCredentialsToUser(creds)
 	if err != nil {
@@ -513,16 +555,10 @@ func (c *BloomClient) getChatsContext(ctx context.Context) (*[]ChatResponse, err
 		members = append(members, *recipient)
 		ids = append(ids, chat.ID)
 
-		recipientJSON, err := json.Marshal(recipient)
-		if err != nil {
-			logger.Warn("chat", "chat skipped", "chat_id", chat.ID, "user_id", recipient.ID, "error", err)
-			continue
-		}
-
 		newChatObject := ChatResponse{
 			RawChat:   chat.RawChat,
-			Me:        creds.UserJSON,
-			Recipient: recipientJSON,
+			Me:        me,
+			Recipient: recipient,
 		}
 
 		if presence, ok := c.getChatPresence(chat.ID); ok {
@@ -989,6 +1025,11 @@ func (c *BloomClient) getLocalChats() ([]ChatResponse, error) {
 
 	blockedUsers := c.getBlockedUserSet()
 
+	me, err := decodeStoredUser(creds.UserJSON)
+	if err != nil {
+		return nil, err
+	}
+
 	sort.SliceStable(chats, func(i, j int) bool {
 		left := &chats[i]
 		right := &chats[j]
@@ -1035,12 +1076,6 @@ func (c *BloomClient) getLocalChats() ([]ChatResponse, error) {
 			continue
 		}
 
-		recipientJSON, err := json.Marshal(recipient)
-		if err != nil {
-			logger.Warn("chat", "local chat recipient marshal failed", "chat_id", chat.ID, "user_id", recipient.ID, "error", err)
-			continue
-		}
-
 		var lastMessage *domain.DecryptedMessageWithReply
 		if chat.LastMessage != nil {
 			mapped := mappers.MapDomainMessageToDecrypted(chat.LastMessage)
@@ -1058,8 +1093,8 @@ func (c *BloomClient) getLocalChats() ([]ChatResponse, error) {
 
 		newChatObject := ChatResponse{
 			RawChat:           chat.RawChat,
-			Me:                creds.UserJSON,
-			Recipient:         recipientJSON,
+			Me:                me,
+			Recipient:         recipient,
 			LastMessage:       lastMessage,
 			LastReadMessage:   lastReadMessage,
 			LastReadMessageID: chat.LastReadMessageID,

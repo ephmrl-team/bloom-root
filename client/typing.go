@@ -1,11 +1,11 @@
 package client
 
 import (
-	"encoding/json"
 	"fmt"
 
 	"github.com/ephmrl-team/bloom-root/domain"
 	"github.com/ephmrl-team/bloom-root/logger"
+	"github.com/ephmrl-team/bloom-root/protocol"
 )
 
 type TypingUpdateEvent struct {
@@ -55,7 +55,12 @@ func (c *BloomClient) handleTypingUpdateEvent(event *TypingUpdateEvent) {
 		return
 	}
 
-	typingJSON, err := json.Marshal(event)
+	typingProto, err := protocol.Marshal(&protocol.TypingUpdateEvent{
+		Type:     event.Type,
+		ChatId:   int64(event.ChatID),
+		UserId:   event.UserID,
+		IsTyping: event.IsTyping,
+	})
 	if err != nil {
 		logger.Error("websocket", "typing.update marshal failed", "chat_id", event.ChatID, "error", err)
 		return
@@ -66,7 +71,7 @@ func (c *BloomClient) handleTypingUpdateEvent(event *TypingUpdateEvent) {
 	c.listenerMu.RUnlock()
 
 	if typingListener != nil {
-		typingListener.OnTypingUpdated(typingJSON)
+		typingListener.OnTypingUpdated(typingProto)
 	}
 
 	logger.Success("websocket", "typing.update applied", "chat_id", event.ChatID, "user_id", event.UserID, "is_typing", event.IsTyping)

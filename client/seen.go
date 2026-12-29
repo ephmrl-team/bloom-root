@@ -1,10 +1,10 @@
 package client
 
 import (
-	"encoding/json"
-
 	"github.com/ephmrl-team/bloom-root/domain"
 	"github.com/ephmrl-team/bloom-root/logger"
+	"github.com/ephmrl-team/bloom-root/mappers"
+	"github.com/ephmrl-team/bloom-root/protocol"
 )
 
 func (c *BloomClient) filterMessagesToMarkSeen(chat *domain.ChatWithKeys, chatID int, messageIDs []int, userID string) []int {
@@ -64,7 +64,7 @@ func (c *BloomClient) MarkMessagesSeen(token *CancelToken, chatID int, messageID
 			}
 		}
 		logger.Info("seen", "nothing to mark seen", "chat_id", chatID)
-		return []byte("[]"), nil
+		return protocol.Marshal(&protocol.MarkMessagesSeenResponse{ChatId: int64(chatID)})
 	}
 
 	seen, err := c.messageManager.Seen(token.context(), chatID, filtered)
@@ -91,7 +91,7 @@ func (c *BloomClient) MarkMessagesSeen(token *CancelToken, chatID int, messageID
 
 	c.notifyChatsUpdated()
 
-	seenJSON, err := json.Marshal(seen)
+	seenProto, err := protocol.Marshal(mappers.MapMarkMessagesSeenResponseToProto(seen))
 	if err != nil {
 		logger.Error("seen", "seen marshal failed", "chat_id", seen.ChatID, "error", err)
 		return nil, err
@@ -99,13 +99,17 @@ func (c *BloomClient) MarkMessagesSeen(token *CancelToken, chatID int, messageID
 
 	logger.Success("seen", "messages marked seen", "chat_id", seen.ChatID, "count", len(seen.Messages), "last_read_message_id", seen.LastReadMessageID)
 
-	return seenJSON, nil
+	return seenProto, nil
 }
 
-func (c *BloomClient) MarkMessagesSeenJSON(token *CancelToken, chatID int, messageIDsJSON string) ([]byte, error) {
-	var messageIDs []int
-	if err := json.Unmarshal([]byte(messageIDsJSON), &messageIDs); err != nil {
+func (c *BloomClient) MarkMessagesSeenProto(token *CancelToken, chatID int, messageIDsProto []byte) ([]byte, error) {
+	var payload protocol.MessageIDList
+	if err := protocol.Unmarshal(messageIDsProto, &payload); err != nil {
 		return nil, err
+	}
+	messageIDs := make([]int, 0, len(payload.MessageIds))
+	for _, messageID := range payload.MessageIds {
+		messageIDs = append(messageIDs, int(messageID))
 	}
 	return c.MarkMessagesSeen(token, chatID, messageIDs)
 }

@@ -1,0 +1,308 @@
+syntax = "proto3";
+
+package bloom.protocol;
+
+option go_package = "github.com/ephmrl-team/bloom-root/protocol;protocol";
+
+import "google/protobuf/timestamp.proto";
+
+message User {
+  string id = 1;
+  string username = 2;
+  optional string display_name = 3;
+  optional string description = 4;
+  optional string avatar = 5;
+  optional string avatar_thumbhash = 6;
+  string ml_kem768_public_key = 7;
+  string x448_public_key = 8;
+  string ed448_public_key = 9;
+  google.protobuf.Timestamp date = 10;
+  bool is_blocked = 11;
+}
+
+message UserList {
+  repeated User users = 1;
+}
+
+message UserBlockState {
+  string user_id = 1;
+  bool is_blocked = 2;
+}
+
+message SuccessResponse {
+  bool success = 1;
+}
+
+message EncryptedSyncKey {
+  string ciphertext = 1;
+  string nonce = 2;
+}
+
+message Handshake {
+  string version = 1;
+  string receiver_ciphertext = 2;
+  string sender_ephemeral_x448 = 3;
+  string sender_signature = 4;
+  EncryptedSyncKey encrypted_sync_key = 5;
+}
+
+message MediaAttachment {
+  string id = 1;
+  string kind = 2;
+  string name = 3;
+  string mime_type = 4;
+  int64 size = 5;
+  int64 width = 6;
+  int64 height = 7;
+  int64 duration_ms = 8;
+  string thumbhash = 9;
+  bytes waveform = 10;
+  string file_url = 11;
+  int64 encrypted_size = 12;
+  int64 chunk_size = 13;
+}
+
+message MediaAttachmentList {
+  repeated MediaAttachment attachments = 1;
+}
+
+message LinkPreview {
+  string url = 1;
+  string title = 2;
+  string description = 3;
+  string site_name = 4;
+  MediaAttachment image = 5;
+}
+
+message ThreadInfo {
+  int64 root_id = 1;
+  int64 reply_count = 2;
+  int64 last_reply_id = 3;
+}
+
+message DecryptedMessage {
+  int64 id = 1;
+  int64 chat_id = 2;
+  string content = 3;
+  repeated MediaAttachment attachments = 4;
+  LinkPreview preview = 5;
+  string author_id = 6;
+  int64 timestamp = 7;
+  google.protobuf.Timestamp created_at = 8;
+  optional int64 thread_root_id = 9;
+  ThreadInfo thread = 10;
+  string client_message_id = 11;
+}
+
+message DecryptedMessageWithReply {
+  DecryptedMessage message = 1;
+  DecryptedMessage reply_to = 2;
+  google.protobuf.Timestamp seen_at = 3;
+}
+
+message MessageList {
+  repeated DecryptedMessageWithReply messages = 1;
+}
+
+message MessageDeletedEvent {
+  string type = 1;
+  int64 id = 2;
+  int64 chat_id = 3;
+  repeated int64 message_ids = 4;
+  bool for_everyone = 5;
+  google.protobuf.Timestamp deleted_at = 6;
+}
+
+message MarkMessagesSeenResponse {
+  string type = 1;
+  string user_id = 2;
+  int64 chat_id = 3;
+  google.protobuf.Timestamp seen_at = 4;
+  int64 last_read_message_id = 5;
+  repeated int64 messages = 6;
+}
+
+message MessageIDList {
+  repeated int64 message_ids = 1;
+}
+
+message Chat {
+  int64 id = 1;
+  repeated User members = 2;
+  Handshake handshake = 3;
+  string title = 4;
+  string type = 5;
+  google.protobuf.Timestamp created_at = 6;
+  bool online = 7;
+  google.protobuf.Timestamp last_seen_at = 8;
+  bool is_muted = 9;
+  bool is_pinned = 10;
+  google.protobuf.Timestamp pinned_at = 11;
+  User me = 12;
+  User recipient = 13;
+  DecryptedMessageWithReply last_message = 14;
+  DecryptedMessageWithReply last_read_message = 15;
+  int64 last_read_message_id = 16;
+  int64 unread_count = 17;
+  string chat_fingerprint = 18;
+}
+
+message ChatList {
+  repeated Chat chats = 1;
+}
+
+message ChatMuteState {
+  int64 chat_id = 1;
+  bool is_muted = 2;
+}
+
+message ChatPinState {
+  int64 chat_id = 1;
+  bool is_pinned = 2;
+}
+
+message ChatDeletedEvent {
+  string type = 1;
+  int64 chat_id = 2;
+  bool for_everyone = 3;
+  google.protobuf.Timestamp deleted_at = 4;
+}
+
+message Draft {
+  int64 chat_id = 1;
+  string content = 2;
+  google.protobuf.Timestamp updated_at = 3;
+}
+
+message DeletedDraft {
+  bool deleted = 1;
+  int64 chat_id = 2;
+}
+
+message UnsentMessage {
+  int64 id = 1;
+  int64 chat_id = 2;
+  optional int64 reply_to = 3;
+  string content = 4;
+  repeated MediaAttachment attachments = 5;
+  LinkPreview preview = 6;
+  string client_message_id = 7;
+  int64 timestamp = 8;
+  google.protobuf.Timestamp created_at = 9;
+}
+
+message UnsentMessageList {
+  repeated UnsentMessage messages = 1;
+}
+
+message DeletedUnsentMessage {
+  bool deleted = 1;
+  int64 id = 2;
+}
+
+message UnsentResendFailure {
+  int64 id = 1;
+  int64 chat_id = 2;
+  string error = 3;
+}
+
+message UnsentResendResult {
+  repeated DecryptedMessageWithReply sent = 1;
+  repeated UnsentResendFailure failed = 2;
+}
+
+message LinkPreviewState {
+  int64 chat_id = 1;
+  string url = 2;
+  string status = 3;
+  LinkPreview preview = 4;
+  string error = 5;
+}
+
+message TypingUpdateEvent {
+  string type = 1;
+  int64 chat_id = 2;
+  string user_id = 3;
+  bool is_typing = 4;
+}
+
+message BackgroundError {
+  string error = 1;
+}
+
+message ExchangeSession {
+  string room_id = 1;
+  string fingerprint = 2;
+}
+
+message MediaDownloadResult {
+  string path = 1;
+  int64 size = 2;
+  bool cached = 3;
+}
+
+message DeletedMediaFile {
+  bool deleted = 1;
+  int64 id = 2;
+}
+
+message MediaUploadInput {
+  string path = 1;
+  string name = 2;
+  string mime_type = 3;
+  string kind = 4;
+  int64 width = 5;
+  int64 height = 6;
+  int64 duration_ms = 7;
+  string thumbhash = 8;
+  string thumbnail_data = 9;
+  bytes waveform = 10;
+}
+
+message MediaQuotaPeriod {
+  int64 limit = 1;
+  int64 used = 2;
+  int64 reserved = 3;
+  int64 remaining = 4;
+}
+
+message MediaQuota {
+  MediaQuotaPeriod total = 1;
+  int64 pending = 2;
+  int64 max_file_size = 3;
+  int64 max_blob_size = 4;
+  int64 max_pending = 5;
+}
+
+message MediaFile {
+  int64 id = 1;
+  string key = 2;
+  string file_url = 3;
+  int64 size = 4;
+  string meta = 5;
+  MediaAttachment attachment = 6;
+  google.protobuf.Timestamp created_at = 7;
+  google.protobuf.Timestamp confirmed_at = 8;
+}
+
+message MediaFileList {
+  repeated MediaFile items = 1;
+  int64 next_cursor = 2;
+  bool has_more = 3;
+}
+
+message MemoryUsage {
+  uint64 heap_alloc = 1;
+  uint64 heap_inuse = 2;
+  uint64 heap_idle = 3;
+  uint64 heap_released = 4;
+  uint64 heap_sys = 5;
+  uint64 stack_inuse = 6;
+  uint64 stack_sys = 7;
+  uint64 mspan_inuse = 8;
+  uint64 mcache_inuse = 9;
+  uint64 buck_hash_sys = 10;
+  uint64 gc_sys = 11;
+  uint64 other_sys = 12;
+  uint64 sys = 13;
+}

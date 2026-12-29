@@ -1,7 +1,6 @@
 package client
 
 import (
-	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -10,14 +9,17 @@ import (
 	bloomcrypto "github.com/ephmrl-team/bloom-root/crypto"
 	"github.com/ephmrl-team/bloom-root/domain"
 	"github.com/ephmrl-team/bloom-root/logger"
+	"github.com/ephmrl-team/bloom-root/mappers"
+	"github.com/ephmrl-team/bloom-root/protocol"
 )
 
-func (c *BloomClient) DownloadMediaJSON(token *CancelToken, attachmentJSON string, destinationPath string) ([]byte, error) {
-	var attachment domain.MediaAttachment
-	if err := json.Unmarshal([]byte(attachmentJSON), &attachment); err != nil {
+func (c *BloomClient) DownloadMediaProto(token *CancelToken, attachmentProto []byte, destinationPath string) ([]byte, error) {
+	var payload protocol.MediaAttachment
+	if err := protocol.Unmarshal(attachmentProto, &payload); err != nil {
 		return nil, err
 	}
-	return c.DownloadMedia(token, &attachment, destinationPath)
+	attachment := mappers.MapProtoToMediaAttachment(&payload)
+	return c.DownloadMedia(token, attachment, destinationPath)
 }
 
 func (c *BloomClient) DownloadMedia(token *CancelToken, attachment *domain.MediaAttachment, destinationPath string) ([]byte, error) {
@@ -68,17 +70,17 @@ func (c *BloomClient) DownloadMedia(token *CancelToken, attachment *domain.Media
 		destination = filepath.Join(root, "media-cache", normalized.ID, sanitizeMediaFilename(normalized.Name))
 		if info, statErr := os.Stat(destination); statErr == nil {
 			if info.Mode().IsRegular() && info.Size() == normalized.Size {
-				resultJSON, marshalErr := json.Marshal(domain.MediaDownloadResult{
+				resultProto, marshalErr := protocol.Marshal(mappers.MapMediaDownloadResultToProto(&domain.MediaDownloadResult{
 					Path:   destination,
 					Size:   normalized.Size,
 					Cached: true,
-				})
+				}))
 				if marshalErr != nil {
 					logger.Error("media", "download marshal failed", "user_id", creds.UserID, "error", marshalErr)
 					return nil, marshalErr
 				}
 				logger.Success("media", "download cache hit", "user_id", creds.UserID, "file_id", normalized.ID)
-				return resultJSON, nil
+				return resultProto, nil
 			}
 		} else if !os.IsNotExist(statErr) {
 			logger.Error("media", "download cache check failed", "user_id", creds.UserID, "error", statErr)
@@ -137,11 +139,11 @@ func (c *BloomClient) DownloadMedia(token *CancelToken, attachment *domain.Media
 	}
 	cleanup = false
 
-	resultJSON, err := json.Marshal(domain.MediaDownloadResult{
+	resultProto, err := protocol.Marshal(mappers.MapMediaDownloadResultToProto(&domain.MediaDownloadResult{
 		Path:   destination,
 		Size:   normalized.Size,
 		Cached: false,
-	})
+	}))
 	if err != nil {
 		logger.Error("media", "download marshal failed", "user_id", creds.UserID, "error", err)
 		return nil, err
@@ -149,5 +151,5 @@ func (c *BloomClient) DownloadMedia(token *CancelToken, attachment *domain.Media
 
 	logger.Success("media", "download completed", "user_id", creds.UserID, "file_id", normalized.ID, "size", normalized.Size)
 
-	return resultJSON, nil
+	return resultProto, nil
 }

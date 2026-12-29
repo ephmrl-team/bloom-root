@@ -2,10 +2,11 @@ package client
 
 import (
 	"context"
-	"encoding/json"
 
 	"github.com/ephmrl-team/bloom-root/domain"
 	"github.com/ephmrl-team/bloom-root/logger"
+	"github.com/ephmrl-team/bloom-root/mappers"
+	"github.com/ephmrl-team/bloom-root/protocol"
 )
 
 func (c *BloomClient) applyMessageDeletion(deletion *domain.MessageDeletion) (*domain.MessageDeletedEvent, bool, error) {
@@ -41,7 +42,7 @@ func (c *BloomClient) notifyMessageDeleted(event *domain.MessageDeletedEvent) {
 		return
 	}
 
-	eventJSON, err := json.Marshal(event)
+	eventProto, err := protocol.Marshal(mappers.MapMessageDeletedEventToProto(event))
 	if err != nil {
 		logger.Error("message", "message deleted marshal failed", "chat_id", event.ChatID, "error", err)
 		return
@@ -52,7 +53,7 @@ func (c *BloomClient) notifyMessageDeleted(event *domain.MessageDeletedEvent) {
 	c.listenerMu.RUnlock()
 
 	if listener != nil {
-		listener.OnMessagesDeleted(eventJSON)
+		listener.OnMessagesDeleted(eventProto)
 	}
 }
 
@@ -200,7 +201,7 @@ func (c *BloomClient) DeleteMessage(token *CancelToken, messageID int, scope str
 
 	c.applyMessageDeletedEvent(event)
 
-	eventJSON, err := json.Marshal(event)
+	eventProto, err := protocol.Marshal(mappers.MapMessageDeletedEventToProto(event))
 	if err != nil {
 		logger.Error("message", "message delete marshal failed", "message_id", messageID, "error", err)
 		return nil, err
@@ -208,7 +209,7 @@ func (c *BloomClient) DeleteMessage(token *CancelToken, messageID int, scope str
 
 	logger.Success("message", "message deleted", "message_id", messageID, "chat_id", event.ChatID, "scope", scope, "for_everyone", event.ForEveryone)
 
-	return eventJSON, nil
+	return eventProto, nil
 }
 
 func (c *BloomClient) RegisterMessagesDeletedListener(listener MessagesDeletedListener) {

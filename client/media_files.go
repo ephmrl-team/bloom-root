@@ -1,12 +1,13 @@
 package client
 
 import (
-	"encoding/json"
 	"fmt"
 
 	bloomcrypto "github.com/ephmrl-team/bloom-root/crypto"
 	"github.com/ephmrl-team/bloom-root/domain"
 	"github.com/ephmrl-team/bloom-root/logger"
+	"github.com/ephmrl-team/bloom-root/mappers"
+	"github.com/ephmrl-team/bloom-root/protocol"
 )
 
 func (c *BloomClient) GetMediaQuota(token *CancelToken) ([]byte, error) {
@@ -28,7 +29,7 @@ func (c *BloomClient) GetMediaQuota(token *CancelToken) ([]byte, error) {
 		return nil, domain.ErrInvalidMedia
 	}
 
-	quotaJSON, err := json.Marshal(quota)
+	quotaProto, err := protocol.Marshal(mappers.MapMediaQuotaToProto(quota))
 	if err != nil {
 		logger.Error("media", "quota marshal failed", "user_id", creds.UserID, "error", err)
 		return nil, err
@@ -36,7 +37,7 @@ func (c *BloomClient) GetMediaQuota(token *CancelToken) ([]byte, error) {
 
 	logger.Success("media", "quota loaded", "user_id", creds.UserID, "used", quota.Total.Used, "remaining", quota.Total.Remaining)
 
-	return quotaJSON, nil
+	return quotaProto, nil
 }
 
 func (c *BloomClient) ListMediaFiles(token *CancelToken, limit int, beforeID int64) ([]byte, error) {
@@ -81,7 +82,7 @@ func (c *BloomClient) ListMediaFiles(token *CancelToken, limit int, beforeID int
 		item.Attachment = &public
 	}
 
-	listJSON, err := json.Marshal(list)
+	listProto, err := protocol.Marshal(mappers.MapMediaFileListToProto(list))
 	if err != nil {
 		logger.Error("media", "file list marshal failed", "user_id", creds.UserID, "error", err)
 		return nil, err
@@ -89,7 +90,7 @@ func (c *BloomClient) ListMediaFiles(token *CancelToken, limit int, beforeID int
 
 	logger.Success("media", "files listed", "user_id", creds.UserID, "count", len(list.Items), "has_more", list.HasMore)
 
-	return listJSON, nil
+	return listProto, nil
 }
 
 func (c *BloomClient) DeleteMediaFile(token *CancelToken, uploadID int64) ([]byte, error) {
@@ -110,9 +111,9 @@ func (c *BloomClient) DeleteMediaFile(token *CancelToken, uploadID int64) ([]byt
 		return nil, err
 	}
 
-	resultJSON, err := json.Marshal(map[string]any{
-		"deleted": true,
-		"id":      uploadID,
+	resultProto, err := protocol.Marshal(&protocol.DeletedMediaFile{
+		Deleted: true,
+		Id:      uploadID,
 	})
 	if err != nil {
 		logger.Error("media", "file delete marshal failed", "user_id", creds.UserID, "error", err)
@@ -121,15 +122,16 @@ func (c *BloomClient) DeleteMediaFile(token *CancelToken, uploadID int64) ([]byt
 
 	logger.Success("media", "file deleted", "user_id", creds.UserID, "upload_id", uploadID)
 
-	return resultJSON, nil
+	return resultProto, nil
 }
 
-func (c *BloomClient) DeleteMediaAttachmentJSON(token *CancelToken, attachmentJSON string) ([]byte, error) {
-	var attachment domain.MediaAttachment
-	if err := json.Unmarshal([]byte(attachmentJSON), &attachment); err != nil {
+func (c *BloomClient) DeleteMediaAttachmentProto(token *CancelToken, attachmentProto []byte) ([]byte, error) {
+	var payload protocol.MediaAttachment
+	if err := protocol.Unmarshal(attachmentProto, &payload); err != nil {
 		return nil, err
 	}
-	return c.DeleteMediaAttachment(token, &attachment)
+	attachment := mappers.MapProtoToMediaAttachment(&payload)
+	return c.DeleteMediaAttachment(token, attachment)
 }
 
 func (c *BloomClient) DeleteMediaAttachment(token *CancelToken, attachment *domain.MediaAttachment) ([]byte, error) {
@@ -174,16 +176,16 @@ func (c *BloomClient) DeleteMediaAttachment(token *CancelToken, attachment *doma
 					logger.Warn("media", "attachment key delete failed", "user_id", creds.UserID, "file_id", attachment.ID, "error", err)
 				}
 			}
-			resultJSON, err := json.Marshal(map[string]any{
-				"deleted": true,
-				"id":      item.ID,
+			resultProto, err := protocol.Marshal(&protocol.DeletedMediaFile{
+				Deleted: true,
+				Id:      item.ID,
 			})
 			if err != nil {
 				logger.Error("media", "attachment delete marshal failed", "user_id", creds.UserID, "error", err)
 				return nil, err
 			}
 			logger.Success("media", "attachment deleted", "user_id", creds.UserID, "upload_id", item.ID)
-			return resultJSON, nil
+			return resultProto, nil
 		}
 		if !list.HasMore {
 			break

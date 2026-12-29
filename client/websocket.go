@@ -10,6 +10,7 @@ import (
 	"github.com/ephmrl-team/bloom-root/domain"
 	"github.com/ephmrl-team/bloom-root/logger"
 	"github.com/ephmrl-team/bloom-root/mappers"
+	"github.com/ephmrl-team/bloom-root/protocol"
 	"github.com/gorilla/websocket"
 	"github.com/slipe-fun/skid-v4/pkg/identity"
 )
@@ -836,7 +837,7 @@ func (c *BloomClient) handleNewMessageEvent(messageEvent *MessageNewEvent) {
 	}
 
 	decryptedWithReply := mappers.MapDomainMessageToDecrypted(&msg)
-	messageJSON, err := json.Marshal(decryptedWithReply)
+	messageProto, err := protocol.Marshal(mappers.MapDecryptedMessageWithReplyToProto(&decryptedWithReply))
 	if err != nil {
 		logger.Error("websocket", "message.new marshal failed", "message_id", msg.ID, "chat_id", msg.ChatID, "error", err)
 		return
@@ -847,7 +848,7 @@ func (c *BloomClient) handleNewMessageEvent(messageEvent *MessageNewEvent) {
 	c.listenerMu.RUnlock()
 
 	if messagesListener != nil {
-		messagesListener.OnNewMessage(messageJSON)
+		messagesListener.OnNewMessage(messageProto)
 	}
 
 	logger.Success("websocket", "message.new applied", "message_id", msg.ID, "chat_id", msg.ChatID, "author_id", msg.AuthorID)
@@ -901,7 +902,14 @@ func (c *BloomClient) handleMessageSeenEvent(messageSeenEvent *MessageSeenEvent)
 		}
 	}
 
-	messagesSeenJSON, err := json.Marshal(messageSeenEvent)
+	messagesSeenProto, err := protocol.Marshal(mappers.MapMarkMessagesSeenResponseToProto(&domain.MarkMessagesSeenResponse{
+		Type:              messageSeenEvent.Type,
+		UserID:            messageSeenEvent.UserID,
+		ChatID:            messageSeenEvent.ChatID,
+		SeenAt:            messageSeenEvent.SeenAt,
+		LastReadMessageID: messageSeenEvent.LastReadMessageID,
+		Messages:          messageSeenEvent.Messages,
+	}))
 	if err != nil {
 		logger.Error("websocket", "message.seen marshal failed", "chat_id", messageSeenEvent.ChatID, "error", err)
 		return
@@ -912,7 +920,7 @@ func (c *BloomClient) handleMessageSeenEvent(messageSeenEvent *MessageSeenEvent)
 	c.listenerMu.RUnlock()
 
 	if messagesSeenListener != nil {
-		messagesSeenListener.OnMessagesSeen(messagesSeenJSON)
+		messagesSeenListener.OnMessagesSeen(messagesSeenProto)
 	}
 
 	logger.Success("websocket", "message.seen applied", "chat_id", messageSeenEvent.ChatID, "user_id", messageSeenEvent.UserID, "count", len(messageSeenEvent.Messages), "last_read_message_id", messageSeenEvent.LastReadMessageID)

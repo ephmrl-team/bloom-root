@@ -1,9 +1,9 @@
 package client
 
 import (
-	"encoding/json"
-
 	"github.com/ephmrl-team/bloom-root/logger"
+	"github.com/ephmrl-team/bloom-root/mappers"
+	"github.com/ephmrl-team/bloom-root/protocol"
 )
 
 func (c *BloomClient) DeleteChat(token *CancelToken, chatID int, scope string) ([]byte, error) {
@@ -35,7 +35,7 @@ func (c *BloomClient) DeleteChat(token *CancelToken, chatID int, scope string) (
 
 	c.notifyChatsUpdated()
 
-	resultJSON, err := json.Marshal(result)
+	resultProto, err := protocol.Marshal(mappers.MapChatDeletedEventToProto(result))
 	if err != nil {
 		logger.Error("chat", "chat delete marshal failed", "chat_id", chatID, "error", err)
 		return nil, err
@@ -43,5 +43,5 @@ func (c *BloomClient) DeleteChat(token *CancelToken, chatID int, scope string) (
 
 	logger.Success("chat", "chat deleted", "chat_id", chatID, "scope", scope, "for_everyone", result.ForEveryone)
 
-	return resultJSON, nil
+	return resultProto, nil
 }

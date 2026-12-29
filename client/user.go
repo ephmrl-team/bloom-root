@@ -12,6 +12,7 @@ import (
 	"github.com/ephmrl-team/bloom-root/domain"
 	"github.com/ephmrl-team/bloom-root/logger"
 	"github.com/ephmrl-team/bloom-root/mappers"
+	"github.com/ephmrl-team/bloom-root/protocol"
 )
 
 const userCacheTTL = 5 * time.Minute
@@ -66,14 +67,20 @@ func (c *BloomClient) GetMe(token *CancelToken) ([]byte, error) {
 	}
 
 	if !bytes.Equal(userBytes, creds.UserJSON) {
-		c.UpdateCredentialsUserJSON(userBytes)
+		c.updateCredentialsUserJSON(userBytes)
 	}
 
-	c.updateUser(userBytes)
+	userProto, err := protocol.Marshal(mappers.MapUserToProto(user))
+	if err != nil {
+		logger.Error("user", "current user marshal failed", "user_id", user.ID, "error", err)
+		return nil, err
+	}
+
+	c.updateUser(userProto)
 
 	logger.Success("user", "current user loaded", "user_id", user.ID)
 
-	return userBytes, nil
+	return userProto, nil
 }
 
 func (c *BloomClient) SearchUsers(token *CancelToken, query string) ([]byte, error) {
@@ -84,13 +91,9 @@ func (c *BloomClient) SearchUsers(token *CancelToken, query string) ([]byte, err
 		logger.Error("user", "user search failed", "query_length", len(query), "error", err)
 		return nil, err
 	}
-	if users == nil {
+	if users == nil || len(*users) == 0 {
 		logger.Info("user", "users searched", "count", 0)
-		return []byte("[]"), nil
-	}
-	if len(*users) == 0 {
-		logger.Info("user", "users searched", "count", 0)
-		return json.Marshal(*users)
+		return protocol.Marshal(&protocol.UserList{})
 	}
 
 	for i := range *users {
@@ -108,7 +111,7 @@ func (c *BloomClient) SearchUsers(token *CancelToken, query string) ([]byte, err
 
 	c.applyUsersBlockState(*users)
 
-	usersBytes, err := json.Marshal(users)
+	usersProto, err := protocol.Marshal(mappers.MapUserListToProto(*users))
 	if err != nil {
 		logger.Error("user", "search results marshal failed", "count", len(*users), "error", err)
 		return nil, err
@@ -116,7 +119,7 @@ func (c *BloomClient) SearchUsers(token *CancelToken, query string) ([]byte, err
 
 	logger.Success("user", "users searched", "count", len(*users))
 
-	return usersBytes, nil
+	return usersProto, nil
 }
 
 func (c *BloomClient) EditUser(token *CancelToken, req *EditRequest) ([]byte, error) {
@@ -176,13 +179,19 @@ func (c *BloomClient) EditUser(token *CancelToken, req *EditRequest) ([]byte, er
 		return nil, err
 	}
 
-	_ = c.UpdateCredentialsUserJSON(editedUserBytes)
+	_ = c.updateCredentialsUserJSON(editedUserBytes)
 
-	c.updateUser(editedUserBytes)
+	editedUserProto, err := protocol.Marshal(mappers.MapUserToProto(&editedUser.User))
+	if err != nil {
+		logger.Error("user", "edited user marshal failed", "user_id", editedUser.User.ID, "error", err)
+		return nil, err
+	}
+
+	c.updateUser(editedUserProto)
 
 	logger.Success("user", "user edited", "user_id", editedUser.User.ID)
 
-	return editedUserBytes, nil
+	return editedUserProto, nil
 }
 
 func (c *BloomClient) UploadAvatar(token *CancelToken, data []byte, contentType string) ([]byte, error) {
@@ -269,13 +278,19 @@ func (c *BloomClient) uploadAvatar(token *CancelToken, data []byte, contentType,
 		return nil, err
 	}
 
-	_ = c.UpdateCredentialsUserJSON(userBytes)
+	_ = c.updateCredentialsUserJSON(userBytes)
 
-	c.updateUser(userBytes)
+	userProto, err := protocol.Marshal(mappers.MapUserToProto(user))
+	if err != nil {
+		logger.Error("user", "avatar user marshal failed", "user_id", user.ID, "error", err)
+		return nil, err
+	}
+
+	c.updateUser(userProto)
 
 	logger.Success("user", "avatar uploaded", "user_id", user.ID)
 
-	return userBytes, nil
+	return userProto, nil
 }
 
 func (c *BloomClient) DeleteAvatar(token *CancelToken) ([]byte, error) {
@@ -315,13 +330,19 @@ func (c *BloomClient) DeleteAvatar(token *CancelToken) ([]byte, error) {
 		return nil, err
 	}
 
-	_ = c.UpdateCredentialsUserJSON(userBytes)
+	_ = c.updateCredentialsUserJSON(userBytes)
 
-	c.updateUser(userBytes)
+	userProto, err := protocol.Marshal(mappers.MapUserToProto(user))
+	if err != nil {
+		logger.Error("user", "avatar user marshal failed", "user_id", user.ID, "error", err)
+		return nil, err
+	}
+
+	c.updateUser(userProto)
 
 	logger.Success("user", "avatar deleted", "user_id", user.ID)
 
-	return userBytes, nil
+	return userProto, nil
 }
 
 func (c *BloomClient) GetUser(token *CancelToken, userID string) ([]byte, error) {
@@ -358,7 +379,7 @@ func (c *BloomClient) GetUser(token *CancelToken, userID string) ([]byte, error)
 
 	c.applyUserBlockState(user)
 
-	userBytes, err := json.Marshal(user)
+	userProto, err := protocol.Marshal(mappers.MapUserToProto(user))
 	if err != nil {
 		logger.Error("user", "user marshal failed", "user_id", userID, "error", err)
 		return nil, err
@@ -366,7 +387,7 @@ func (c *BloomClient) GetUser(token *CancelToken, userID string) ([]byte, error)
 
 	logger.Success("user", "user loaded", "user_id", userID)
 
-	return userBytes, nil
+	return userProto, nil
 }
 
 func (c *BloomClient) getOrFetchUser(ctx context.Context, userID string) (*domain.User, error) {
@@ -440,7 +461,7 @@ func (c *BloomClient) GetOrFetchUser(token *CancelToken, userID string) ([]byte,
 		return nil, err
 	}
 
-	userBytes, err := json.Marshal(user)
+	userProto, err := protocol.Marshal(mappers.MapUserToProto(user))
 	if err != nil {
 		logger.Error("user", "user marshal failed", "user_id", userID, "error", err)
 		return nil, err
@@ -448,7 +469,7 @@ func (c *BloomClient) GetOrFetchUser(token *CancelToken, userID string) ([]byte,
 
 	logger.Success("user", "user loaded", "user_id", userID)
 
-	return userBytes, nil
+	return userProto, nil
 }
 
 func (c *BloomClient) GetOrFetchMe(token *CancelToken) ([]byte, error) {
@@ -473,24 +494,30 @@ func (c *BloomClient) GetOrFetchMe(token *CancelToken) ([]byte, error) {
 	}
 
 	if !bytes.Equal(userJSON, creds.UserJSON) {
-		c.UpdateCredentialsUserJSON(userJSON)
+		c.updateCredentialsUserJSON(userJSON)
 	}
 
-	c.updateUser(userJSON)
+	userProto, err := protocol.Marshal(mappers.MapUserToProto(user))
+	if err != nil {
+		logger.Error("user", "current user marshal failed", "user_id", user.ID, "error", err)
+		return nil, err
+	}
+
+	c.updateUser(userProto)
 
 	logger.Success("user", "current user loaded", "user_id", user.ID)
 
-	return userJSON, nil
+	return userProto, nil
 }
 
-func (c *BloomClient) updateUser(userJSON []byte) {
+func (c *BloomClient) updateUser(userProto []byte) {
 	c.listenerMu.RLock()
 	userListener := c.userListener
 	c.listenerMu.RUnlock()
 
 	if userListener != nil {
 		logger.Info("user", "user listener notified")
-		userListener.OnUserUpdated(userJSON)
+		userListener.OnUserUpdated(userProto)
 	}
 }
 
@@ -623,7 +650,7 @@ func (c *BloomClient) BlockUser(token *CancelToken, userID string) ([]byte, erro
 	}
 	c.refreshBlockedUsers()
 
-	stateJSON, err := json.Marshal(state)
+	stateProto, err := protocol.Marshal(mappers.MapUserBlockStateToProto(state))
 	if err != nil {
 		logger.Error("user", "block user marshal failed", "user_id", userID, "error", err)
 		return nil, err
@@ -631,7 +658,7 @@ func (c *BloomClient) BlockUser(token *CancelToken, userID string) ([]byte, erro
 
 	logger.Success("user", "user blocked", "user_id", state.UserID, "blocker_id", creds.UserID)
 
-	return stateJSON, nil
+	return stateProto, nil
 }
 
 func (c *BloomClient) UnblockUser(token *CancelToken, userID string) ([]byte, error) {
@@ -654,7 +681,7 @@ func (c *BloomClient) UnblockUser(token *CancelToken, userID string) ([]byte, er
 	}
 	c.refreshBlockedUsers()
 
-	stateJSON, err := json.Marshal(state)
+	stateProto, err := protocol.Marshal(mappers.MapUserBlockStateToProto(state))
 	if err != nil {
 		logger.Error("user", "unblock user marshal failed", "user_id", userID, "error", err)
 		return nil, err
@@ -662,7 +689,7 @@ func (c *BloomClient) UnblockUser(token *CancelToken, userID string) ([]byte, er
 
 	logger.Success("user", "user unblocked", "user_id", state.UserID, "blocker_id", creds.UserID)
 
-	return stateJSON, nil
+	return stateProto, nil
 }
 
 func (c *BloomClient) GetBlockedUsers(token *CancelToken) ([]byte, error) {
@@ -687,7 +714,7 @@ func (c *BloomClient) GetBlockedUsers(token *CancelToken) ([]byte, error) {
 	}
 	c.notifyChatsUpdatedLocal()
 
-	usersJSON, err := json.Marshal(users)
+	usersProto, err := protocol.Marshal(mappers.MapUserListToProto(users))
 	if err != nil {
 		logger.Error("user", "blocked users marshal failed", "error", err)
 		return nil, err
@@ -695,7 +722,7 @@ func (c *BloomClient) GetBlockedUsers(token *CancelToken) ([]byte, error) {
 
 	logger.Success("user", "blocked users loaded", "count", len(users))
 
-	return usersJSON, nil
+	return usersProto, nil
 }
 
 func (c *BloomClient) IsUserBlocked(token *CancelToken, userID string) ([]byte, error) {
@@ -703,7 +730,7 @@ func (c *BloomClient) IsUserBlocked(token *CancelToken, userID string) ([]byte, 
 
 	if userID == "" {
 		logger.Warn("user", "user block state ignored", "reason", "user id is empty")
-		return json.Marshal(domain.UserBlockState{UserID: userID})
+		return protocol.Marshal(mappers.MapUserBlockStateToProto(&domain.UserBlockState{UserID: userID}))
 	}
 
 	if err := c.syncRemoteBlockedUsers(token.context()); err != nil {
@@ -717,7 +744,7 @@ func (c *BloomClient) IsUserBlocked(token *CancelToken, userID string) ([]byte, 
 		return nil, err
 	}
 
-	stateJSON, err := json.Marshal(domain.UserBlockState{UserID: userID, IsBlocked: blocked})
+	stateProto, err := protocol.Marshal(mappers.MapUserBlockStateToProto(&domain.UserBlockState{UserID: userID, IsBlocked: blocked}))
 	if err != nil {
 		logger.Error("user", "user block state marshal failed", "user_id", userID, "error", err)
 		return nil, err
@@ -725,7 +752,7 @@ func (c *BloomClient) IsUserBlocked(token *CancelToken, userID string) ([]byte, 
 
 	logger.Success("user", "user block state loaded", "user_id", userID, "is_blocked", blocked)
 
-	return stateJSON, nil
+	return stateProto, nil
 }
 
 func (c *BloomClient) DeleteAccount(token *CancelToken) error {

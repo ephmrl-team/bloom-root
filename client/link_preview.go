@@ -13,6 +13,7 @@ import (
 	"github.com/ephmrl-team/bloom-root/linkpreview"
 	"github.com/ephmrl-team/bloom-root/logger"
 	"github.com/ephmrl-team/bloom-root/mappers"
+	"github.com/ephmrl-team/bloom-root/protocol"
 )
 
 const linkPreviewDebounce = 300 * time.Millisecond
@@ -54,7 +55,7 @@ func (c *BloomClient) notifyLinkPreviewUpdated(state *domain.LinkPreviewState) {
 		return
 	}
 
-	stateJSON, err := json.Marshal(state)
+	stateProto, err := protocol.Marshal(mappers.MapLinkPreviewStateToProto(state))
 	if err != nil {
 		logger.Error("preview", "link preview state marshal failed", "chat_id", state.ChatID, "error", err)
 		return
@@ -65,7 +66,7 @@ func (c *BloomClient) notifyLinkPreviewUpdated(state *domain.LinkPreviewState) {
 	c.listenerMu.RUnlock()
 
 	if listener != nil {
-		listener.OnLinkPreviewUpdated(stateJSON)
+		listener.OnLinkPreviewUpdated(stateProto)
 	}
 }
 
@@ -326,12 +327,12 @@ func (c *BloomClient) UpdateLinkPreview(chatID int, url string) ([]byte, error) 
 	}
 
 	state := c.updateLinkPreview(chatID, url)
-	stateJSON, err := json.Marshal(state)
+	stateProto, err := protocol.Marshal(mappers.MapLinkPreviewStateToProto(state))
 	if err != nil {
 		logger.Error("preview", "link preview state marshal failed", "chat_id", chatID, "error", err)
 		return nil, err
 	}
-	return stateJSON, nil
+	return stateProto, nil
 }
 
 func (c *BloomClient) GetLinkPreview(chatID int) ([]byte, error) {
@@ -351,22 +352,22 @@ func (c *BloomClient) GetLinkPreview(chatID int) ([]byte, error) {
 	if entry == nil {
 		state := &domain.LinkPreviewState{ChatID: chatID, Status: domain.LinkPreviewStatusIdle}
 		c.linkPreviewMu.Unlock()
-		stateJSON, err := json.Marshal(state)
+		stateProto, err := protocol.Marshal(mappers.MapLinkPreviewStateToProto(state))
 		if err != nil {
 			logger.Error("preview", "link preview state marshal failed", "chat_id", chatID, "error", err)
 			return nil, err
 		}
-		return stateJSON, nil
+		return stateProto, nil
 	}
 	state := linkPreviewStateFromEntry(chatID, entry)
 	c.linkPreviewMu.Unlock()
 
-	stateJSON, err := json.Marshal(state)
+	stateProto, err := protocol.Marshal(mappers.MapLinkPreviewStateToProto(state))
 	if err != nil {
 		logger.Error("preview", "link preview state marshal failed", "chat_id", chatID, "error", err)
 		return nil, err
 	}
-	return stateJSON, nil
+	return stateProto, nil
 }
 
 func (c *BloomClient) CancelLinkPreview(chatID int) ([]byte, error) {
@@ -382,12 +383,12 @@ func (c *BloomClient) CancelLinkPreview(chatID int) ([]byte, error) {
 	}
 
 	state := c.cancelLinkPreview(chatID)
-	stateJSON, err := json.Marshal(state)
+	stateProto, err := protocol.Marshal(mappers.MapLinkPreviewStateToProto(state))
 	if err != nil {
 		logger.Error("preview", "link preview state marshal failed", "chat_id", chatID, "error", err)
 		return nil, err
 	}
-	return stateJSON, nil
+	return stateProto, nil
 }
 
 func (c *BloomClient) RegisterLinkPreviewListener(listener LinkPreviewListener) {

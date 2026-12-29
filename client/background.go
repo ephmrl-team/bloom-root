@@ -1,14 +1,14 @@
 package client
 
 import (
-	"encoding/json"
 	"fmt"
 
 	"github.com/ephmrl-team/bloom-root/logger"
+	"github.com/ephmrl-team/bloom-root/protocol"
 )
 
 type BackgroundErrorListener interface {
-	OnBackgroundError(errorJSON []byte)
+	OnBackgroundError(errorProto []byte)
 }
 
 func (c *BloomClient) RegisterBackgroundErrorListener(listener BackgroundErrorListener) {
@@ -34,11 +34,10 @@ func (c *BloomClient) reportBackgroundError(err error) {
 		return
 	}
 
-	payload, marshalErr := json.Marshal(struct {
-		Error string `json:"error"`
-	}{Error: err.Error()})
+	payload, marshalErr := protocol.Marshal(&protocol.BackgroundError{Error: err.Error()})
 	if marshalErr != nil {
-		payload = []byte(err.Error())
+		logger.Error("background", "background error marshal failed", "error", marshalErr)
+		return
 	}
 
 	listener.OnBackgroundError(payload)

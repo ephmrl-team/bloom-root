@@ -1,24 +1,13 @@
 package client
 
 import (
-	"encoding/json"
 	"fmt"
 
 	"github.com/ephmrl-team/bloom-root/domain"
 	"github.com/ephmrl-team/bloom-root/logger"
 	"github.com/ephmrl-team/bloom-root/mappers"
+	"github.com/ephmrl-team/bloom-root/protocol"
 )
-
-type unsentResendFailure struct {
-	ID     int64  `json:"id"`
-	ChatID int    `json:"chat_id"`
-	Error  string `json:"error"`
-}
-
-type unsentResendResult struct {
-	Sent   []domain.DecryptedMessageWithReply `json:"sent"`
-	Failed []unsentResendFailure              `json:"failed"`
-}
 
 func (c *BloomClient) GetUnsentMessages(chatID int) ([]byte, error) {
 	logger.Info("unsent", "loading unsent messages", "chat_id", chatID)
@@ -44,7 +33,7 @@ func (c *BloomClient) GetUnsentMessages(chatID int) ([]byte, error) {
 		messages[i].Preview = preview
 	}
 
-	messagesJSON, err := json.Marshal(messages)
+	messagesProto, err := protocol.Marshal(mappers.MapUnsentMessagesToProto(messages))
 	if err != nil {
 		logger.Error("unsent", "unsent messages marshal failed", "chat_id", chatID, "error", err)
 		return nil, err
@@ -52,7 +41,7 @@ func (c *BloomClient) GetUnsentMessages(chatID int) ([]byte, error) {
 
 	logger.Success("unsent", "unsent messages loaded", "chat_id", chatID, "count", len(messages))
 
-	return messagesJSON, nil
+	return messagesProto, nil
 }
 
 func (c *BloomClient) DeleteUnsentMessage(id int64) ([]byte, error) {
@@ -71,9 +60,9 @@ func (c *BloomClient) DeleteUnsentMessage(id int64) ([]byte, error) {
 		return nil, err
 	}
 
-	resultJSON, err := json.Marshal(map[string]any{
-		"deleted": true,
-		"id":      id,
+	resultProto, err := protocol.Marshal(&protocol.DeletedUnsentMessage{
+		Deleted: true,
+		Id:      id,
 	})
 	if err != nil {
 		logger.Error("unsent", "unsent message delete marshal failed", "id", id, "error", err)
@@ -82,7 +71,7 @@ func (c *BloomClient) DeleteUnsentMessage(id int64) ([]byte, error) {
 
 	logger.Success("unsent", "unsent message deleted", "id", id)
 
-	return resultJSON, nil
+	return resultProto, nil
 }
 
 func (c *BloomClient) ResendUnsentMessage(token *CancelToken, id int64) ([]byte, error) {
@@ -113,7 +102,7 @@ func (c *BloomClient) ResendUnsentMessage(token *CancelToken, id int64) ([]byte,
 		return nil, err
 	}
 
-	messageJSON, err := json.Marshal(message)
+	messageProto, err := protocol.Marshal(mappers.MapDecryptedMessageWithReplyToProto(message))
 	if err != nil {
 		logger.Error("unsent", "unsent message resend marshal failed", "id", id, "error", err)
 		return nil, err
@@ -121,7 +110,7 @@ func (c *BloomClient) ResendUnsentMessage(token *CancelToken, id int64) ([]byte,
 
 	logger.Success("unsent", "unsent message resent", "id", id, "chat_id", unsent.ChatID, "message_id", message.ID)
 
-	return messageJSON, nil
+	return messageProto, nil
 }
 
 func (c *BloomClient) ResendUnsentMessages(token *CancelToken, chatID int) ([]byte, error) {
@@ -138,9 +127,9 @@ func (c *BloomClient) ResendUnsentMessages(token *CancelToken, chatID int) ([]by
 		return nil, err
 	}
 
-	result := unsentResendResult{
-		Sent:   []domain.DecryptedMessageWithReply{},
-		Failed: []unsentResendFailure{},
+	result := &protocol.UnsentResendResult{
+		Sent:   []*protocol.DecryptedMessageWithReply{},
+		Failed: []*protocol.UnsentResendFailure{},
 	}
 
 	for i := range messages {
@@ -148,17 +137,17 @@ func (c *BloomClient) ResendUnsentMessages(token *CancelToken, chatID int) ([]by
 		message, sendErr := c.sendMessage(token.context(), unsent.ChatID, unsent.ReplyTo, unsent.Content, unsent.ClientMessageID)
 		if sendErr != nil {
 			logger.Warn("unsent", "unsent message resend failed", "id", unsent.ID, "chat_id", unsent.ChatID, "error", sendErr)
-			result.Failed = append(result.Failed, unsentResendFailure{
-				ID:     unsent.ID,
-				ChatID: unsent.ChatID,
+			result.Failed = append(result.Failed, &protocol.UnsentResendFailure{
+				Id:     unsent.ID,
+				ChatId: int64(unsent.ChatID),
 				Error:  sendErr.Error(),
 			})
 			continue
 		}
-		result.Sent = append(result.Sent, *message)
+		result.Sent = append(result.Sent, mappers.MapDecryptedMessageWithReplyToProto(message))
 	}
 
-	resultJSON, err := json.Marshal(result)
+	resultProto, err := protocol.Marshal(result)
 	if err != nil {
 		logger.Error("unsent", "unsent messages resend marshal failed", "chat_id", chatID, "error", err)
 		return nil, err
@@ -166,5 +155,5 @@ func (c *BloomClient) ResendUnsentMessages(token *CancelToken, chatID int) ([]by
 
 	logger.Success("unsent", "unsent messages resend completed", "chat_id", chatID, "sent", len(result.Sent), "failed", len(result.Failed))
 
-	return resultJSON, nil
+	return resultProto, nil
 }

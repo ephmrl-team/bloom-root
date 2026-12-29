@@ -1,12 +1,13 @@
 package client
 
 import (
-	"encoding/json"
 	"fmt"
 	"strings"
 
 	"github.com/ephmrl-team/bloom-root/domain"
 	"github.com/ephmrl-team/bloom-root/logger"
+	"github.com/ephmrl-team/bloom-root/mappers"
+	"github.com/ephmrl-team/bloom-root/protocol"
 )
 
 func (c *BloomClient) GetUserByUsername(token *CancelToken, username string) ([]byte, error) {
@@ -45,7 +46,7 @@ func (c *BloomClient) GetUserByUsername(token *CancelToken, username string) ([]
 
 	c.applyUserBlockState(verified)
 
-	userBytes, err := json.Marshal(verified)
+	userProto, err := protocol.Marshal(mappers.MapUserToProto(verified))
 	if err != nil {
 		logger.Error("user", "user marshal failed", "user_id", verified.ID, "error", err)
 		return nil, err
@@ -53,5 +54,5 @@ func (c *BloomClient) GetUserByUsername(token *CancelToken, username string) ([]
 
 	logger.Success("user", "user loaded", "user_id", verified.ID, "username", verified.Username)
 
-	return userBytes, nil
+	return userProto, nil
 }

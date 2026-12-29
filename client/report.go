@@ -1,10 +1,10 @@
 package client
 
 import (
-	"encoding/json"
-
 	"github.com/ephmrl-team/bloom-root/domain"
 	"github.com/ephmrl-team/bloom-root/logger"
+	"github.com/ephmrl-team/bloom-root/mappers"
+	"github.com/ephmrl-team/bloom-root/protocol"
 )
 
 func (c *BloomClient) ReportUserReason(token *CancelToken, userID, reason string) ([]byte, error) {
@@ -25,8 +25,7 @@ func (c *BloomClient) ReportUser(token *CancelToken, req *domain.ReportRequest) 
 		return nil, err
 	}
 
-	res := domain.SuccessResponse{Success: true}
-	resJSON, err := json.Marshal(res)
+	resProto, err := protocol.Marshal(mappers.MapSuccessToProto(true))
 	if err != nil {
 		logger.Error("report", "report marshal failed", "user_id", req.UserID, "error", err)
 		return nil, err
@@ -34,5 +33,5 @@ func (c *BloomClient) ReportUser(token *CancelToken, req *domain.ReportRequest) 
 
 	logger.Success("report", "report submitted", "user_id", req.UserID, "reporter_id", creds.UserID)
 
-	return resJSON, nil
+	return resProto, nil
 }

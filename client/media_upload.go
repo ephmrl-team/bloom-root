@@ -5,7 +5,6 @@ import (
 	"crypto/rand"
 	"encoding/base64"
 	"encoding/hex"
-	"encoding/json"
 	"fmt"
 	"image"
 	"os"
@@ -15,14 +14,17 @@ import (
 	bloomcrypto "github.com/ephmrl-team/bloom-root/crypto"
 	"github.com/ephmrl-team/bloom-root/domain"
 	"github.com/ephmrl-team/bloom-root/logger"
+	"github.com/ephmrl-team/bloom-root/mappers"
+	"github.com/ephmrl-team/bloom-root/protocol"
 )
 
-func (c *BloomClient) UploadMediaJSON(token *CancelToken, inputJSON string) ([]byte, error) {
-	var input domain.MediaUploadInput
-	if err := json.Unmarshal([]byte(inputJSON), &input); err != nil {
+func (c *BloomClient) UploadMediaProto(token *CancelToken, inputProto []byte) ([]byte, error) {
+	var payload protocol.MediaUploadInput
+	if err := protocol.Unmarshal(inputProto, &payload); err != nil {
 		return nil, err
 	}
-	return c.UploadMedia(token, &input)
+	input := mappers.MapProtoToMediaUploadInput(&payload)
+	return c.UploadMedia(token, input)
 }
 
 func (c *BloomClient) UploadMedia(token *CancelToken, input *domain.MediaUploadInput) ([]byte, error) {
@@ -39,12 +41,12 @@ func (c *BloomClient) UploadMedia(token *CancelToken, input *domain.MediaUploadI
 	if err != nil {
 		return nil, err
 	}
-	attachmentJSON, err := json.Marshal(attachment)
+	attachmentProto, err := protocol.Marshal(mappers.MapMediaAttachmentToProto(attachment))
 	if err != nil {
 		logger.Error("media", "upload marshal failed", "user_id", creds.UserID, "error", err)
 		return nil, err
 	}
-	return attachmentJSON, nil
+	return attachmentProto, nil
 }
 
 func (c *BloomClient) uploadMedia(ctx context.Context, creds *domain.SavedCredentials, input *domain.MediaUploadInput) (*domain.MediaAttachment, error) {

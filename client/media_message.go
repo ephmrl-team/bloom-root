@@ -7,13 +7,16 @@ import (
 
 	"github.com/ephmrl-team/bloom-root/domain"
 	"github.com/ephmrl-team/bloom-root/logger"
+	"github.com/ephmrl-team/bloom-root/mappers"
+	"github.com/ephmrl-team/bloom-root/protocol"
 )
 
-func (c *BloomClient) SendMessageWithAttachmentsJSON(token *CancelToken, chatID, replyToID int, caption, attachmentsJSON, clientMessageID string) ([]byte, error) {
-	var attachments []domain.MediaAttachment
-	if err := json.Unmarshal([]byte(attachmentsJSON), &attachments); err != nil {
+func (c *BloomClient) SendMessageWithAttachmentsProto(token *CancelToken, chatID, replyToID int, caption string, attachmentsProto []byte, clientMessageID string) ([]byte, error) {
+	var payload protocol.MediaAttachmentList
+	if err := protocol.Unmarshal(attachmentsProto, &payload); err != nil {
 		return nil, err
 	}
+	attachments := mappers.MapProtoToMediaAttachments(payload.Attachments)
 	return c.SendMessageWithAttachmentsWithClientID(token, chatID, replyToID, caption, attachments, clientMessageID)
 }
 
@@ -37,7 +40,7 @@ func (c *BloomClient) SendMessageWithAttachmentsWithClientID(
 	}
 
 	if len(attachments) == 0 {
-		return c.sendMessageJSON(token, chatID, replyToID, caption, clientMessageID)
+		return c.sendMessageProto(token, chatID, replyToID, caption, clientMessageID)
 	}
 
 	normalized := make([]domain.MediaEnvelopeAttachment, 0, len(attachments))
@@ -88,5 +91,5 @@ func (c *BloomClient) SendMessageWithAttachmentsWithClientID(
 		return nil, domain.ErrMediaEnvelopeTooLarge
 	}
 
-	return c.sendMessageJSON(token, chatID, replyToID, string(envelopeJSON), clientMessageID)
+	return c.sendMessageProto(token, chatID, replyToID, string(envelopeJSON), clientMessageID)
 }

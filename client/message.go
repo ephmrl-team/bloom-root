@@ -2,7 +2,6 @@ package client
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"sort"
 	"time"
@@ -11,6 +10,7 @@ import (
 	"github.com/ephmrl-team/bloom-root/logger"
 	messageManager "github.com/ephmrl-team/bloom-root/managers/message"
 	"github.com/ephmrl-team/bloom-root/mappers"
+	"github.com/ephmrl-team/bloom-root/protocol"
 	"github.com/slipe-fun/skid-v4/pkg/identity"
 )
 
@@ -485,7 +485,7 @@ func (c *BloomClient) sendMessageOnce(ctx context.Context, chatID int, replyToID
 }
 
 func (c *BloomClient) SendMessage(token *CancelToken, chatID int, replyToID int, content string) ([]byte, error) {
-	return c.sendMessageJSON(token, chatID, replyToID, content, "")
+	return c.sendMessageProto(token, chatID, replyToID, content, "")
 }
 
 func (c *BloomClient) SendMessageWithClientID(
@@ -495,10 +495,10 @@ func (c *BloomClient) SendMessageWithClientID(
 	content string,
 	clientMessageID string,
 ) ([]byte, error) {
-	return c.sendMessageJSON(token, chatID, replyToID, content, clientMessageID)
+	return c.sendMessageProto(token, chatID, replyToID, content, clientMessageID)
 }
 
-func (c *BloomClient) sendMessageJSON(
+func (c *BloomClient) sendMessageProto(
 	token *CancelToken,
 	chatID int,
 	replyToID int,
@@ -523,7 +523,7 @@ func (c *BloomClient) sendMessageJSON(
 		return nil, err
 	}
 
-	messageJSON, err := json.Marshal(message)
+	messageProto, err := protocol.Marshal(mappers.MapDecryptedMessageWithReplyToProto(message))
 	if err != nil {
 		logger.Error("message", "message marshal failed", "chat_id", chatID, "message_id", message.ID, "error", err)
 		return nil, err
@@ -531,7 +531,7 @@ func (c *BloomClient) sendMessageJSON(
 
 	logger.Success("message", "message send completed", "chat_id", chatID, "message_id", message.ID, "reply_id", replyToID)
 
-	return messageJSON, nil
+	return messageProto, nil
 }
 
 func (c *BloomClient) applyPeerSeen(chatID int, messages []domain.DecryptedMessageWithReply) {
@@ -696,26 +696,20 @@ func (c *BloomClient) syncMessages(token *CancelToken, chatID, afterID int) ([]d
 	return decrypted, nil
 }
 
-func (c *BloomClient) LoadMessagesJSON(token *CancelToken, sourceType string, chatID, beforeID int) ([]byte, error) {
+func (c *BloomClient) LoadMessagesProto(token *CancelToken, sourceType string, chatID, beforeID int) ([]byte, error) {
 	messages, err := c.LoadMessages(token, sourceType, chatID, beforeID)
 	if err != nil {
 		return nil, err
 	}
-	if messages == nil {
-		messages = []domain.DecryptedMessageWithReply{}
-	}
-	return json.Marshal(messages)
+	return protocol.Marshal(mappers.MapDecryptedMessagesToProto(messages))
 }
 
-func (c *BloomClient) SyncMessagesJSON(token *CancelToken, chatID, afterID int) ([]byte, error) {
+func (c *BloomClient) SyncMessagesProto(token *CancelToken, chatID, afterID int) ([]byte, error) {
 	messages, err := c.SyncMessages(token, chatID, afterID)
 	if err != nil {
 		return nil, err
 	}
-	if messages == nil {
-		messages = []domain.DecryptedMessageWithReply{}
-	}
-	return json.Marshal(messages)
+	return protocol.Marshal(mappers.MapDecryptedMessagesToProto(messages))
 }
 
 func (c *BloomClient) LoadThreadMessages(token *CancelToken, chatID, messageID, beforeID, afterID, count int) ([]byte, error) {
@@ -743,7 +737,7 @@ func (c *BloomClient) LoadThreadMessages(token *CancelToken, chatID, messageID, 
 			return nil, err
 		}
 		if len(page.Messages) == 0 {
-			return json.Marshal([]domain.DecryptedMessageWithReply{})
+			return protocol.Marshal(mappers.MapDecryptedMessagesToProto(nil))
 		}
 		rootID = page.Messages[0].ID
 		c.updateThreadReached(rootID, 0, 0, page.HasBefore, page.HasAfter)
@@ -814,11 +808,7 @@ func (c *BloomClient) LoadThreadMessages(token *CancelToken, chatID, messageID, 
 	decrypted := mappers.MapDomainMessagesToDecrypted(messages)
 	c.applyPeerSeen(chatID, decrypted)
 
-	if decrypted == nil {
-		decrypted = []domain.DecryptedMessageWithReply{}
-	}
-
-	threadJSON, err := json.Marshal(decrypted)
+	threadProto, err := protocol.Marshal(mappers.MapDecryptedMessagesToProto(decrypted))
 	if err != nil {
 		logger.Error("message", "thread messages marshal failed", "chat_id", chatID, "message_id", messageID, "error", err)
 		return nil, err
@@ -826,7 +816,7 @@ func (c *BloomClient) LoadThreadMessages(token *CancelToken, chatID, messageID, 
 
 	logger.Success("message", "thread messages loaded", "chat_id", chatID, "message_id", messageID, "count", len(decrypted))
 
-	return threadJSON, nil
+	return threadProto, nil
 }
 
 func (c *BloomClient) getThreadReached(rootID int) (bool, bool) {

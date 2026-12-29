@@ -1,10 +1,10 @@
 package client
 
 import (
-	"encoding/json"
-
 	"github.com/ephmrl-team/bloom-root/domain"
 	"github.com/ephmrl-team/bloom-root/logger"
+	"github.com/ephmrl-team/bloom-root/mappers"
+	"github.com/ephmrl-team/bloom-root/protocol"
 )
 
 func (c *BloomClient) MuteChat(token *CancelToken, chatID int) ([]byte, error) {
@@ -24,7 +24,7 @@ func (c *BloomClient) MuteChat(token *CancelToken, chatID int) ([]byte, error) {
 
 	c.applyChatMuteState(state)
 
-	stateJSON, err := json.Marshal(state)
+	stateProto, err := protocol.Marshal(mappers.MapChatMuteStateToProto(state))
 	if err != nil {
 		logger.Error("chat", "mute chat marshal failed", "chat_id", chatID, "error", err)
 		return nil, err
@@ -32,7 +32,7 @@ func (c *BloomClient) MuteChat(token *CancelToken, chatID int) ([]byte, error) {
 
 	logger.Success("chat", "chat muted", "chat_id", state.ChatID)
 
-	return stateJSON, nil
+	return stateProto, nil
 }
 
 func (c *BloomClient) UnmuteChat(token *CancelToken, chatID int) ([]byte, error) {
@@ -52,7 +52,7 @@ func (c *BloomClient) UnmuteChat(token *CancelToken, chatID int) ([]byte, error)
 
 	c.applyChatMuteState(state)
 
-	stateJSON, err := json.Marshal(state)
+	stateProto, err := protocol.Marshal(mappers.MapChatMuteStateToProto(state))
 	if err != nil {
 		logger.Error("chat", "unmute chat marshal failed", "chat_id", chatID, "error", err)
 		return nil, err
@@ -60,7 +60,7 @@ func (c *BloomClient) UnmuteChat(token *CancelToken, chatID int) ([]byte, error)
 
 	logger.Success("chat", "chat unmuted", "chat_id", state.ChatID)
 
-	return stateJSON, nil
+	return stateProto, nil
 }
 
 func (c *BloomClient) applyChatMuteState(state *domain.ChatMuteState) {

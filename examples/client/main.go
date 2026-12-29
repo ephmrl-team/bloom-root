@@ -2,11 +2,10 @@ package main
 
 import (
 	"encoding/hex"
-	"encoding/json"
 	"fmt"
 
 	"github.com/ephmrl-team/bloom-root/client"
-	"github.com/ephmrl-team/bloom-root/domain"
+	"github.com/ephmrl-team/bloom-root/protocol"
 )
 
 type MessagesHandler struct {
@@ -15,13 +14,17 @@ type MessagesHandler struct {
 
 type UserHandler struct{}
 
-func (h *MessagesHandler) OnNewMessage(messageJSON []byte) {
-	fmt.Println("New message:", string(messageJSON))
+func (h *MessagesHandler) OnNewMessage(messageProto []byte) {
+	var message protocol.DecryptedMessageWithReply
+	if err := protocol.Unmarshal(messageProto, &message); err != nil {
+		return
+	}
+	fmt.Println("New message:", message.GetMessage().GetContent())
 }
 
-func (h *UserHandler) OnUserUpdated(userJSON []byte) {
-	var user *domain.User
-	if err := json.Unmarshal(userJSON, &user); err != nil {
+func (h *UserHandler) OnUserUpdated(userProto []byte) {
+	var user protocol.User
+	if err := protocol.Unmarshal(userProto, &user); err != nil {
 		return
 	}
 	// fmt.Println("User updated")
@@ -65,12 +68,12 @@ func main() {
 	// 	panic(err)
 	// }
 
-	var user *domain.User
-	if err := json.Unmarshal(registerResponse.UserJSON, &user); err != nil {
+	var user protocol.User
+	if err := protocol.Unmarshal(registerResponse.UserProto, &user); err != nil {
 		// panic(err)
 	}
 
-	fmt.Println(user.ID)
+	fmt.Println(user.Id)
 
 	fmt.Println(registerResponse.RawRecoveryKey)
 

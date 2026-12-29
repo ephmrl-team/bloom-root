@@ -2,7 +2,6 @@ package client
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -35,31 +34,31 @@ import (
 )
 
 type ChatsListener interface {
-	OnChatsUpdated(chatsJSON []byte)
+	OnChatsUpdated(chatsProto []byte)
 }
 
 type UserListener interface {
-	OnUserUpdated(userJSON []byte)
+	OnUserUpdated(userProto []byte)
 }
 
 type MessagesListener interface {
-	OnNewMessage(messageJSON []byte)
+	OnNewMessage(messageProto []byte)
 }
 
 type MessagesSeenListener interface {
-	OnMessagesSeen(messagesSeenJSON []byte)
+	OnMessagesSeen(messagesSeenProto []byte)
 }
 
 type MessagesDeletedListener interface {
-	OnMessagesDeleted(messagesDeletedJSON []byte)
+	OnMessagesDeleted(messagesDeletedProto []byte)
 }
 
 type LinkPreviewListener interface {
-	OnLinkPreviewUpdated(linkPreviewJSON []byte)
+	OnLinkPreviewUpdated(linkPreviewProto []byte)
 }
 
 type TypingListener interface {
-	OnTypingUpdated(typingJSON []byte)
+	OnTypingUpdated(typingProto []byte)
 }
 
 type ReconnectListener interface {
@@ -264,10 +263,10 @@ func (c *BloomClient) Initialize() error {
 	c.database = db
 	c.SetToken(creds.Token)
 
-	var user domain.User
-	if err := json.Unmarshal(creds.UserJSON, &user); err != nil {
+	user, err := decodeStoredUser(creds.UserJSON)
+	if err != nil {
 		logger.Warn("client", "saved user decode failed", "error", err)
-	} else if err := c.database.SaveUser(&user); err != nil {
+	} else if err := c.database.SaveUser(user); err != nil {
 		logger.Warn("client", "saved user save failed", "user_id", user.ID, "error", err)
 	}
 

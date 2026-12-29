@@ -11,7 +11,16 @@ import (
 	"github.com/ephmrl-team/bloom-root/domain"
 	"github.com/ephmrl-team/bloom-root/logger"
 	"github.com/ephmrl-team/bloom-root/mappers"
+	"github.com/ephmrl-team/bloom-root/protocol"
 )
+
+func decodeStoredUser(userJSON []byte) (*domain.User, error) {
+	var user domain.User
+	if err := json.Unmarshal(userJSON, &user); err != nil {
+		return nil, err
+	}
+	return &user, nil
+}
 
 func copyPublicCredentials(creds *domain.SavedCredentials) *domain.SavedCredentials {
 	if creds == nil {
@@ -190,7 +199,23 @@ func (c *BloomClient) loadCredentialsLocked() (*domain.SavedCredentials, error) 
 	return &creds, nil
 }
 
-func (c *BloomClient) UpdateCredentialsUserJSON(userJSON []byte) error {
+func (c *BloomClient) UpdateCredentialsUser(userProto []byte) error {
+	var payload protocol.User
+	if err := protocol.Unmarshal(userProto, &payload); err != nil {
+		logger.Error("credentials", "user proto decode failed", "error", err)
+		return err
+	}
+
+	userJSON, err := json.Marshal(mappers.MapProtoToUser(&payload))
+	if err != nil {
+		logger.Error("credentials", "user marshal failed", "error", err)
+		return err
+	}
+
+	return c.updateCredentialsUserJSON(userJSON)
+}
+
+func (c *BloomClient) updateCredentialsUserJSON(userJSON []byte) error {
 	c.sessionMu.Lock()
 	defer c.sessionMu.Unlock()
 

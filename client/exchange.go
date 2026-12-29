@@ -15,6 +15,7 @@ import (
 	"github.com/ephmrl-team/bloom-root/domain"
 	"github.com/ephmrl-team/bloom-root/logger"
 	"github.com/ephmrl-team/bloom-root/mappers"
+	"github.com/ephmrl-team/bloom-root/protocol"
 	"github.com/gorilla/websocket"
 	"github.com/slipe-fun/skid-v4/pkg/identity"
 	"github.com/slipe-fun/skid-v4/pkg/messages"
@@ -51,11 +52,6 @@ type exchangeMessage struct {
 type exchangeError struct {
 	Type    string `json:"type"`
 	Message string `json:"message"`
-}
-
-type ExchangeSession struct {
-	RoomID      string `json:"room_id"`
-	Fingerprint string `json:"fingerprint"`
 }
 
 func validateExchangeType(exchangeType string) error {
@@ -157,8 +153,8 @@ func (c *BloomClient) StartExchangeSession(token *CancelToken, exchangeType stri
 		return nil, err
 	}
 
-	return json.Marshal(ExchangeSession{
-		RoomID:      roomID,
+	return protocol.Marshal(&protocol.ExchangeSession{
+		RoomId:      roomID,
 		Fingerprint: fingerprint,
 	})
 }

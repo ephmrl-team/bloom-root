@@ -10,16 +10,17 @@ import (
 	"github.com/ephmrl-team/bloom-root/domain"
 	"github.com/ephmrl-team/bloom-root/logger"
 	"github.com/ephmrl-team/bloom-root/mappers"
+	"github.com/ephmrl-team/bloom-root/protocol"
 	"github.com/slipe-fun/skid-v4/pkg/identity"
 )
 
 type RegisterResult struct {
-	UserJSON       []byte `json:"user_json"`
-	RawRecoveryKey string `json:"raw_recovery_key"`
+	UserProto      []byte
+	RawRecoveryKey string
 }
 
 type LoginResult struct {
-	UserJSON []byte `json:"user_json"`
+	UserProto []byte
 }
 
 func (c *BloomClient) Register(token *CancelToken) (*RegisterResult, error) {
@@ -64,6 +65,12 @@ func (c *BloomClient) Register(token *CancelToken) (*RegisterResult, error) {
 		return nil, err
 	}
 
+	userProto, err := protocol.Marshal(mappers.MapUserToProto(&registerResponse.User))
+	if err != nil {
+		logger.Error("auth", "user proto marshal failed", "user_id", registerResponse.User.ID, "error", err)
+		return nil, err
+	}
+
 	rawRecoveryKeyHex := hex.EncodeToString(rawRecoveryKey)
 
 	err = c.saveCredentials(&domain.SavedCredentials{
@@ -91,12 +98,12 @@ func (c *BloomClient) Register(token *CancelToken) (*RegisterResult, error) {
 	c.apiClient.SetToken(registerResponse.Token)
 	c.startWebSocket(context.Background(), c.wsURL)
 
-	c.updateUser(userBytes)
+	c.updateUser(userProto)
 
 	logger.Success("auth", "registration completed", "user_id", registerResponse.User.ID)
 
 	return &RegisterResult{
-		UserJSON:       userBytes,
+		UserProto:      userProto,
 		RawRecoveryKey: rawRecoveryKeyHex,
 	}, nil
 }
@@ -156,6 +163,12 @@ func (c *BloomClient) Login(token *CancelToken, rawRecoveryKey string) (*LoginRe
 		return nil, err
 	}
 
+	userProto, err := protocol.Marshal(mappers.MapUserToProto(&finishLoginResult.User))
+	if err != nil {
+		logger.Error("auth", "user proto marshal failed", "user_id", finishLoginResult.User.ID, "error", err)
+		return nil, err
+	}
+
 	mappedSecretKeys, err := mappers.MapSecretKeys(secretKeys)
 	if err != nil {
 		logger.Error("auth", "secret keys mapping failed", "user_id", finishLoginResult.User.ID, "error", err)
@@ -187,12 +200,12 @@ func (c *BloomClient) Login(token *CancelToken, rawRecoveryKey string) (*LoginRe
 	c.apiClient.SetToken(finishLoginResult.Token)
 	c.startWebSocket(context.Background(), c.wsURL)
 
-	c.updateUser(userBytes)
+	c.updateUser(userProto)
 
 	logger.Success("auth", "login completed", "user_id", finishLoginResult.User.ID)
 
 	return &LoginResult{
-		UserJSON: userBytes,
+		UserProto: userProto,
 	}, nil
 }
 
@@ -207,11 +220,23 @@ func (c *BloomClient) RestoreSession() (*LoginResult, error) {
 
 	c.apiClient.SetToken(creds.Token)
 
-	c.updateUser(creds.UserJSON)
+	user, err := decodeStoredUser(creds.UserJSON)
+	if err != nil {
+		logger.Error("auth", "stored user decode failed", "user_id", creds.UserID, "error", err)
+		return nil, err
+	}
+
+	userProto, err := protocol.Marshal(mappers.MapUserToProto(user))
+	if err != nil {
+		logger.Error("auth", "user proto marshal failed", "user_id", creds.UserID, "error", err)
+		return nil, err
+	}
+
+	c.updateUser(userProto)
 
 	logger.Success("auth", "session restored", "user_id", creds.UserID)
 
 	return &LoginResult{
-		UserJSON: creds.UserJSON,
+		UserProto: userProto,
 	}, nil
 }
