@@ -73,8 +73,8 @@ type ChatPinState struct {
 
 type ChatWithKeys struct {
 	RawChat
-	ChatKey           []byte
-	SyncKey           []byte
+	ChatKey           []byte     `json:"-"`
+	SyncKey           []byte     `json:"-"`
 	LastMessage       *Message   `json:"last_message,omitempty"`
 	LastReadMessage   *Message   `json:"last_read_message,omitempty"`
 	LastReadMessageID int        `json:"last_read_message_id,omitempty"`

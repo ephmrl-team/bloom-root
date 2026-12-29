@@ -14,6 +14,7 @@ import (
 	authClient "github.com/ephmrl-team/bloom-root/api/auth"
 	chatClient "github.com/ephmrl-team/bloom-root/api/chat"
 	exchangeClient "github.com/ephmrl-team/bloom-root/api/exchange"
+	favoriteClient "github.com/ephmrl-team/bloom-root/api/favorite"
 	mediaClient "github.com/ephmrl-team/bloom-root/api/media"
 	messageClient "github.com/ephmrl-team/bloom-root/api/message"
 	pushClient "github.com/ephmrl-team/bloom-root/api/push"
@@ -23,6 +24,7 @@ import (
 	"github.com/ephmrl-team/bloom-root/client/chat"
 	"github.com/ephmrl-team/bloom-root/client/core"
 	"github.com/ephmrl-team/bloom-root/client/exchange"
+	"github.com/ephmrl-team/bloom-root/client/favorite"
 	"github.com/ephmrl-team/bloom-root/client/media"
 	"github.com/ephmrl-team/bloom-root/client/message"
 	"github.com/ephmrl-team/bloom-root/client/presence"
@@ -37,6 +39,7 @@ import (
 	authManager "github.com/ephmrl-team/bloom-root/managers/auth"
 	chatManager "github.com/ephmrl-team/bloom-root/managers/chat"
 	exchangeManager "github.com/ephmrl-team/bloom-root/managers/exchange"
+	favoriteManager "github.com/ephmrl-team/bloom-root/managers/favorite"
 	mediaManager "github.com/ephmrl-team/bloom-root/managers/media"
 	messageManager "github.com/ephmrl-team/bloom-root/managers/message"
 	reportManager "github.com/ephmrl-team/bloom-root/managers/report"
@@ -76,6 +79,7 @@ type BloomClient struct {
 	Media     *media.MediaClient
 	Preview   *preview.PreviewClient
 	Exchange  *exchange.ExchangeClient
+	Favorite  *favorite.FavoriteClient
 	Presence  *presence.PresenceClient
 	Push      *push.PushClient
 	Report    *report.ReportClient
@@ -124,6 +128,7 @@ func NewClientWithOptions(baseURL, wsURL, storagePath string, encryptionKey []by
 	mc := messageClient.NewMessageClient(c)
 	pc := pushClient.NewPushClient(c)
 	rc := reportClient.NewReportClient(c)
+	fc := favoriteClient.NewFavoriteClient(c)
 
 	localKey := make([]byte, len(encryptionKey))
 	copy(localKey, encryptionKey)
@@ -138,6 +143,7 @@ func NewClientWithOptions(baseURL, wsURL, storagePath string, encryptionKey []by
 		ChatManager:     chatManager.NewChatManager(cc),
 		MediaManager:    mediaManager.NewMediaManager(mdc),
 		MessageManager:  messageManager.NewMessageManager(mc),
+		FavoriteManager: favoriteManager.NewFavoriteManager(fc),
 		ReportManager:   reportManager.NewReportManager(rc),
 		PushClient:      pc,
 		StoragePath:     storagePath,
@@ -160,6 +166,7 @@ func NewClientWithOptions(baseURL, wsURL, storagePath string, encryptionKey []by
 	runtime.Preview = previewApp
 	exchangeApp := exchange.NewExchangeClient(runtime)
 	runtime.Exchange = exchangeApp
+	favoriteApp := favorite.NewFavoriteClient(runtime)
 	presenceApp := presence.NewPresenceClient(runtime)
 	runtime.Presence = presenceApp
 	pushApp := push.NewPushClient(runtime)
@@ -177,6 +184,7 @@ func NewClientWithOptions(baseURL, wsURL, storagePath string, encryptionKey []by
 		Media:     mediaApp,
 		Preview:   previewApp,
 		Exchange:  exchangeApp,
+		Favorite:  favoriteApp,
 		Presence:  presenceApp,
 		Push:      pushApp,
 		Report:    reportApp,

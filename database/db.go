@@ -164,6 +164,22 @@ func NewDatabase(encryptionKey []byte, storagePath string) (*Database, error) {
 	    created_at DATETIME NOT NULL
 	);
 
+	CREATE TABLE IF NOT EXISTS favorite_messages (
+	    id TEXT PRIMARY KEY,
+	    source_message_id INTEGER NOT NULL UNIQUE,
+	    source_chat_id INTEGER NOT NULL,
+	    version TEXT NOT NULL,
+	    message_ciphertext TEXT NOT NULL,
+	    message_nonce TEXT NOT NULL,
+	    message_salt TEXT NOT NULL,
+	    message_key_ciphertext TEXT NOT NULL,
+	    message_key_nonce TEXT NOT NULL,
+	    created_at DATETIME NOT NULL
+	);
+
+	CREATE INDEX IF NOT EXISTS idx_favorite_messages_created_at
+	    ON favorite_messages(created_at DESC, id DESC);
+
 	CREATE INDEX IF NOT EXISTS idx_messages_chat_id_id
 	    ON messages(chat_id, id);
 
@@ -502,6 +518,7 @@ func (d *Database) ClearAll() error {
 		"drafts",
 		"unsent_messages",
 		"pending_sends",
+		"favorite_messages",
 		"media_keys",
 		"messages",
 		"chat_sync_states",

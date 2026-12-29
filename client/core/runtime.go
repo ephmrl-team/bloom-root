@@ -7,6 +7,7 @@ import (
 	authManager "github.com/ephmrl-team/bloom-root/managers/auth"
 	chatManager "github.com/ephmrl-team/bloom-root/managers/chat"
 	exchangeManager "github.com/ephmrl-team/bloom-root/managers/exchange"
+	favoriteManager "github.com/ephmrl-team/bloom-root/managers/favorite"
 	mediaManager "github.com/ephmrl-team/bloom-root/managers/media"
 	messageManager "github.com/ephmrl-team/bloom-root/managers/message"
 	reportManager "github.com/ephmrl-team/bloom-root/managers/report"
@@ -23,6 +24,7 @@ type Runtime struct {
 	ChatManager     *chatManager.ChatManager
 	MediaManager    *mediaManager.MediaManager
 	MessageManager  *messageManager.MessageManager
+	FavoriteManager *favoriteManager.FavoriteManager
 	ReportManager   *reportManager.ReportManager
 	PushClient      *pushClient.PushClient
 	Database        *database.Database
