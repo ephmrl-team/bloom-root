@@ -30,6 +30,10 @@ type TypingListener interface {
 	OnTypingUpdated(typingProto []byte)
 }
 
+type RecordingListener interface {
+	OnRecordingUpdated(recordingProto []byte)
+}
+
 type ReconnectListener interface {
 	OnReconnect()
 }
@@ -52,6 +56,13 @@ type TypingUpdateEvent struct {
 	ChatID   int    `json:"chat_id"`
 	UserID   string `json:"user_id"`
 	IsTyping bool   `json:"is_typing"`
+}
+
+type RecordingUpdateEvent struct {
+	Type        string `json:"type"`
+	ChatID      int    `json:"chat_id"`
+	UserID      string `json:"user_id"`
+	IsRecording bool   `json:"is_recording"`
 }
 
 type ChatPresence struct {

@@ -14,8 +14,9 @@ type PresenceClient struct {
 	presence     map[int]core.ChatPresence
 	presenceMu   sync.RWMutex
 
-	listenerMu     sync.RWMutex
-	typingListener core.TypingListener
+	listenerMu        sync.RWMutex
+	typingListener    core.TypingListener
+	recordingListener core.RecordingListener
 }
 
 func NewPresenceClient(runtime *core.Runtime) *PresenceClient {

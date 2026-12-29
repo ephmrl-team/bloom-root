@@ -2142,6 +2142,74 @@ func (x *TypingUpdateEvent) GetIsTyping() bool {
 	return false
 }
 
+type RecordingUpdateEvent struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Type          string                 `protobuf:"bytes,1,opt,name=type,proto3" json:"type,omitempty"`
+	ChatId        int64                  `protobuf:"varint,2,opt,name=chat_id,json=chatId,proto3" json:"chat_id,omitempty"`
+	UserId        string                 `protobuf:"bytes,3,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
+	IsRecording   bool                   `protobuf:"varint,4,opt,name=is_recording,json=isRecording,proto3" json:"is_recording,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RecordingUpdateEvent) Reset() {
+	*x = RecordingUpdateEvent{}
+	mi := &file_protocol_bloom_proto_msgTypes[30]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RecordingUpdateEvent) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RecordingUpdateEvent) ProtoMessage() {}
+
+func (x *RecordingUpdateEvent) ProtoReflect() protoreflect.Message {
+	mi := &file_protocol_bloom_proto_msgTypes[30]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RecordingUpdateEvent.ProtoReflect.Descriptor instead.
+func (*RecordingUpdateEvent) Descriptor() ([]byte, []int) {
+	return file_protocol_bloom_proto_rawDescGZIP(), []int{30}
+}
+
+func (x *RecordingUpdateEvent) GetType() string {
+	if x != nil {
+		return x.Type
+	}
+	return ""
+}
+
+func (x *RecordingUpdateEvent) GetChatId() int64 {
+	if x != nil {
+		return x.ChatId
+	}
+	return 0
+}
+
+func (x *RecordingUpdateEvent) GetUserId() string {
+	if x != nil {
+		return x.UserId
+	}
+	return ""
+}
+
+func (x *RecordingUpdateEvent) GetIsRecording() bool {
+	if x != nil {
+		return x.IsRecording
+	}
+	return false
+}
+
 type BackgroundError struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Error         string                 `protobuf:"bytes,1,opt,name=error,proto3" json:"error,omitempty"`
@@ -2151,7 +2219,7 @@ type BackgroundError struct {
 
 func (x *BackgroundError) Reset() {
 	*x = BackgroundError{}
-	mi := &file_protocol_bloom_proto_msgTypes[30]
+	mi := &file_protocol_bloom_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2163,7 +2231,7 @@ func (x *BackgroundError) String() string {
 func (*BackgroundError) ProtoMessage() {}
 
 func (x *BackgroundError) ProtoReflect() protoreflect.Message {
-	mi := &file_protocol_bloom_proto_msgTypes[30]
+	mi := &file_protocol_bloom_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2176,7 +2244,7 @@ func (x *BackgroundError) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BackgroundError.ProtoReflect.Descriptor instead.
 func (*BackgroundError) Descriptor() ([]byte, []int) {
-	return file_protocol_bloom_proto_rawDescGZIP(), []int{30}
+	return file_protocol_bloom_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *BackgroundError) GetError() string {
@@ -2196,7 +2264,7 @@ type ExchangeSession struct {
 
 func (x *ExchangeSession) Reset() {
 	*x = ExchangeSession{}
-	mi := &file_protocol_bloom_proto_msgTypes[31]
+	mi := &file_protocol_bloom_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2208,7 +2276,7 @@ func (x *ExchangeSession) String() string {
 func (*ExchangeSession) ProtoMessage() {}
 
 func (x *ExchangeSession) ProtoReflect() protoreflect.Message {
-	mi := &file_protocol_bloom_proto_msgTypes[31]
+	mi := &file_protocol_bloom_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2221,7 +2289,7 @@ func (x *ExchangeSession) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ExchangeSession.ProtoReflect.Descriptor instead.
 func (*ExchangeSession) Descriptor() ([]byte, []int) {
-	return file_protocol_bloom_proto_rawDescGZIP(), []int{31}
+	return file_protocol_bloom_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *ExchangeSession) GetRoomId() string {
@@ -2249,7 +2317,7 @@ type MediaDownloadResult struct {
 
 func (x *MediaDownloadResult) Reset() {
 	*x = MediaDownloadResult{}
-	mi := &file_protocol_bloom_proto_msgTypes[32]
+	mi := &file_protocol_bloom_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2261,7 +2329,7 @@ func (x *MediaDownloadResult) String() string {
 func (*MediaDownloadResult) ProtoMessage() {}
 
 func (x *MediaDownloadResult) ProtoReflect() protoreflect.Message {
-	mi := &file_protocol_bloom_proto_msgTypes[32]
+	mi := &file_protocol_bloom_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2274,7 +2342,7 @@ func (x *MediaDownloadResult) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MediaDownloadResult.ProtoReflect.Descriptor instead.
 func (*MediaDownloadResult) Descriptor() ([]byte, []int) {
-	return file_protocol_bloom_proto_rawDescGZIP(), []int{32}
+	return file_protocol_bloom_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *MediaDownloadResult) GetPath() string {
@@ -2308,7 +2376,7 @@ type DeletedMediaFile struct {
 
 func (x *DeletedMediaFile) Reset() {
 	*x = DeletedMediaFile{}
-	mi := &file_protocol_bloom_proto_msgTypes[33]
+	mi := &file_protocol_bloom_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2320,7 +2388,7 @@ func (x *DeletedMediaFile) String() string {
 func (*DeletedMediaFile) ProtoMessage() {}
 
 func (x *DeletedMediaFile) ProtoReflect() protoreflect.Message {
-	mi := &file_protocol_bloom_proto_msgTypes[33]
+	mi := &file_protocol_bloom_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2333,7 +2401,7 @@ func (x *DeletedMediaFile) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeletedMediaFile.ProtoReflect.Descriptor instead.
 func (*DeletedMediaFile) Descriptor() ([]byte, []int) {
-	return file_protocol_bloom_proto_rawDescGZIP(), []int{33}
+	return file_protocol_bloom_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *DeletedMediaFile) GetDeleted() bool {
@@ -2368,7 +2436,7 @@ type MediaUploadInput struct {
 
 func (x *MediaUploadInput) Reset() {
 	*x = MediaUploadInput{}
-	mi := &file_protocol_bloom_proto_msgTypes[34]
+	mi := &file_protocol_bloom_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2380,7 +2448,7 @@ func (x *MediaUploadInput) String() string {
 func (*MediaUploadInput) ProtoMessage() {}
 
 func (x *MediaUploadInput) ProtoReflect() protoreflect.Message {
-	mi := &file_protocol_bloom_proto_msgTypes[34]
+	mi := &file_protocol_bloom_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2393,7 +2461,7 @@ func (x *MediaUploadInput) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MediaUploadInput.ProtoReflect.Descriptor instead.
 func (*MediaUploadInput) Descriptor() ([]byte, []int) {
-	return file_protocol_bloom_proto_rawDescGZIP(), []int{34}
+	return file_protocol_bloom_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *MediaUploadInput) GetPath() string {
@@ -2478,7 +2546,7 @@ type MediaQuotaPeriod struct {
 
 func (x *MediaQuotaPeriod) Reset() {
 	*x = MediaQuotaPeriod{}
-	mi := &file_protocol_bloom_proto_msgTypes[35]
+	mi := &file_protocol_bloom_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2490,7 +2558,7 @@ func (x *MediaQuotaPeriod) String() string {
 func (*MediaQuotaPeriod) ProtoMessage() {}
 
 func (x *MediaQuotaPeriod) ProtoReflect() protoreflect.Message {
-	mi := &file_protocol_bloom_proto_msgTypes[35]
+	mi := &file_protocol_bloom_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2503,7 +2571,7 @@ func (x *MediaQuotaPeriod) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MediaQuotaPeriod.ProtoReflect.Descriptor instead.
 func (*MediaQuotaPeriod) Descriptor() ([]byte, []int) {
-	return file_protocol_bloom_proto_rawDescGZIP(), []int{35}
+	return file_protocol_bloom_proto_rawDescGZIP(), []int{36}
 }
 
 func (x *MediaQuotaPeriod) GetLimit() int64 {
@@ -2547,7 +2615,7 @@ type MediaQuota struct {
 
 func (x *MediaQuota) Reset() {
 	*x = MediaQuota{}
-	mi := &file_protocol_bloom_proto_msgTypes[36]
+	mi := &file_protocol_bloom_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2559,7 +2627,7 @@ func (x *MediaQuota) String() string {
 func (*MediaQuota) ProtoMessage() {}
 
 func (x *MediaQuota) ProtoReflect() protoreflect.Message {
-	mi := &file_protocol_bloom_proto_msgTypes[36]
+	mi := &file_protocol_bloom_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2572,7 +2640,7 @@ func (x *MediaQuota) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MediaQuota.ProtoReflect.Descriptor instead.
 func (*MediaQuota) Descriptor() ([]byte, []int) {
-	return file_protocol_bloom_proto_rawDescGZIP(), []int{36}
+	return file_protocol_bloom_proto_rawDescGZIP(), []int{37}
 }
 
 func (x *MediaQuota) GetTotal() *MediaQuotaPeriod {
@@ -2626,7 +2694,7 @@ type MediaFile struct {
 
 func (x *MediaFile) Reset() {
 	*x = MediaFile{}
-	mi := &file_protocol_bloom_proto_msgTypes[37]
+	mi := &file_protocol_bloom_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2638,7 +2706,7 @@ func (x *MediaFile) String() string {
 func (*MediaFile) ProtoMessage() {}
 
 func (x *MediaFile) ProtoReflect() protoreflect.Message {
-	mi := &file_protocol_bloom_proto_msgTypes[37]
+	mi := &file_protocol_bloom_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2651,7 +2719,7 @@ func (x *MediaFile) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MediaFile.ProtoReflect.Descriptor instead.
 func (*MediaFile) Descriptor() ([]byte, []int) {
-	return file_protocol_bloom_proto_rawDescGZIP(), []int{37}
+	return file_protocol_bloom_proto_rawDescGZIP(), []int{38}
 }
 
 func (x *MediaFile) GetId() int64 {
@@ -2721,7 +2789,7 @@ type MediaFileList struct {
 
 func (x *MediaFileList) Reset() {
 	*x = MediaFileList{}
-	mi := &file_protocol_bloom_proto_msgTypes[38]
+	mi := &file_protocol_bloom_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2733,7 +2801,7 @@ func (x *MediaFileList) String() string {
 func (*MediaFileList) ProtoMessage() {}
 
 func (x *MediaFileList) ProtoReflect() protoreflect.Message {
-	mi := &file_protocol_bloom_proto_msgTypes[38]
+	mi := &file_protocol_bloom_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2746,7 +2814,7 @@ func (x *MediaFileList) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MediaFileList.ProtoReflect.Descriptor instead.
 func (*MediaFileList) Descriptor() ([]byte, []int) {
-	return file_protocol_bloom_proto_rawDescGZIP(), []int{38}
+	return file_protocol_bloom_proto_rawDescGZIP(), []int{39}
 }
 
 func (x *MediaFileList) GetItems() []*MediaFile {
@@ -2791,7 +2859,7 @@ type MemoryUsage struct {
 
 func (x *MemoryUsage) Reset() {
 	*x = MemoryUsage{}
-	mi := &file_protocol_bloom_proto_msgTypes[39]
+	mi := &file_protocol_bloom_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2803,7 +2871,7 @@ func (x *MemoryUsage) String() string {
 func (*MemoryUsage) ProtoMessage() {}
 
 func (x *MemoryUsage) ProtoReflect() protoreflect.Message {
-	mi := &file_protocol_bloom_proto_msgTypes[39]
+	mi := &file_protocol_bloom_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2816,7 +2884,7 @@ func (x *MemoryUsage) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MemoryUsage.ProtoReflect.Descriptor instead.
 func (*MemoryUsage) Descriptor() ([]byte, []int) {
-	return file_protocol_bloom_proto_rawDescGZIP(), []int{39}
+	return file_protocol_bloom_proto_rawDescGZIP(), []int{40}
 }
 
 func (x *MemoryUsage) GetHeapAlloc() uint64 {
@@ -2919,7 +2987,7 @@ type RotateRecoveryKeyResult struct {
 
 func (x *RotateRecoveryKeyResult) Reset() {
 	*x = RotateRecoveryKeyResult{}
-	mi := &file_protocol_bloom_proto_msgTypes[40]
+	mi := &file_protocol_bloom_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2931,7 +2999,7 @@ func (x *RotateRecoveryKeyResult) String() string {
 func (*RotateRecoveryKeyResult) ProtoMessage() {}
 
 func (x *RotateRecoveryKeyResult) ProtoReflect() protoreflect.Message {
-	mi := &file_protocol_bloom_proto_msgTypes[40]
+	mi := &file_protocol_bloom_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2944,7 +3012,7 @@ func (x *RotateRecoveryKeyResult) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RotateRecoveryKeyResult.ProtoReflect.Descriptor instead.
 func (*RotateRecoveryKeyResult) Descriptor() ([]byte, []int) {
-	return file_protocol_bloom_proto_rawDescGZIP(), []int{40}
+	return file_protocol_bloom_proto_rawDescGZIP(), []int{41}
 }
 
 func (x *RotateRecoveryKeyResult) GetRawRecoveryKey() string {
@@ -3145,7 +3213,12 @@ const file_protocol_bloom_proto_rawDesc = "" +
 	"\x04type\x18\x01 \x01(\tR\x04type\x12\x17\n" +
 	"\achat_id\x18\x02 \x01(\x03R\x06chatId\x12\x17\n" +
 	"\auser_id\x18\x03 \x01(\tR\x06userId\x12\x1b\n" +
-	"\tis_typing\x18\x04 \x01(\bR\bisTyping\"'\n" +
+	"\tis_typing\x18\x04 \x01(\bR\bisTyping\"\x7f\n" +
+	"\x14RecordingUpdateEvent\x12\x12\n" +
+	"\x04type\x18\x01 \x01(\tR\x04type\x12\x17\n" +
+	"\achat_id\x18\x02 \x01(\x03R\x06chatId\x12\x17\n" +
+	"\auser_id\x18\x03 \x01(\tR\x06userId\x12!\n" +
+	"\fis_recording\x18\x04 \x01(\bR\visRecording\"'\n" +
 	"\x0fBackgroundError\x12\x14\n" +
 	"\x05error\x18\x01 \x01(\tR\x05error\"L\n" +
 	"\x0fExchangeSession\x12\x17\n" +
@@ -3235,7 +3308,7 @@ func file_protocol_bloom_proto_rawDescGZIP() []byte {
 	return file_protocol_bloom_proto_rawDescData
 }
 
-var file_protocol_bloom_proto_msgTypes = make([]protoimpl.MessageInfo, 41)
+var file_protocol_bloom_proto_msgTypes = make([]protoimpl.MessageInfo, 42)
 var file_protocol_bloom_proto_goTypes = []any{
 	(*User)(nil),                      // 0: bloom.protocol.User
 	(*UserList)(nil),                  // 1: bloom.protocol.UserList
@@ -3267,59 +3340,60 @@ var file_protocol_bloom_proto_goTypes = []any{
 	(*UnsentResendResult)(nil),        // 27: bloom.protocol.UnsentResendResult
 	(*LinkPreviewState)(nil),          // 28: bloom.protocol.LinkPreviewState
 	(*TypingUpdateEvent)(nil),         // 29: bloom.protocol.TypingUpdateEvent
-	(*BackgroundError)(nil),           // 30: bloom.protocol.BackgroundError
-	(*ExchangeSession)(nil),           // 31: bloom.protocol.ExchangeSession
-	(*MediaDownloadResult)(nil),       // 32: bloom.protocol.MediaDownloadResult
-	(*DeletedMediaFile)(nil),          // 33: bloom.protocol.DeletedMediaFile
-	(*MediaUploadInput)(nil),          // 34: bloom.protocol.MediaUploadInput
-	(*MediaQuotaPeriod)(nil),          // 35: bloom.protocol.MediaQuotaPeriod
-	(*MediaQuota)(nil),                // 36: bloom.protocol.MediaQuota
-	(*MediaFile)(nil),                 // 37: bloom.protocol.MediaFile
-	(*MediaFileList)(nil),             // 38: bloom.protocol.MediaFileList
-	(*MemoryUsage)(nil),               // 39: bloom.protocol.MemoryUsage
-	(*RotateRecoveryKeyResult)(nil),   // 40: bloom.protocol.RotateRecoveryKeyResult
-	(*timestamppb.Timestamp)(nil),     // 41: google.protobuf.Timestamp
+	(*RecordingUpdateEvent)(nil),      // 30: bloom.protocol.RecordingUpdateEvent
+	(*BackgroundError)(nil),           // 31: bloom.protocol.BackgroundError
+	(*ExchangeSession)(nil),           // 32: bloom.protocol.ExchangeSession
+	(*MediaDownloadResult)(nil),       // 33: bloom.protocol.MediaDownloadResult
+	(*DeletedMediaFile)(nil),          // 34: bloom.protocol.DeletedMediaFile
+	(*MediaUploadInput)(nil),          // 35: bloom.protocol.MediaUploadInput
+	(*MediaQuotaPeriod)(nil),          // 36: bloom.protocol.MediaQuotaPeriod
+	(*MediaQuota)(nil),                // 37: bloom.protocol.MediaQuota
+	(*MediaFile)(nil),                 // 38: bloom.protocol.MediaFile
+	(*MediaFileList)(nil),             // 39: bloom.protocol.MediaFileList
+	(*MemoryUsage)(nil),               // 40: bloom.protocol.MemoryUsage
+	(*RotateRecoveryKeyResult)(nil),   // 41: bloom.protocol.RotateRecoveryKeyResult
+	(*timestamppb.Timestamp)(nil),     // 42: google.protobuf.Timestamp
 }
 var file_protocol_bloom_proto_depIdxs = []int32{
-	41, // 0: bloom.protocol.User.date:type_name -> google.protobuf.Timestamp
+	42, // 0: bloom.protocol.User.date:type_name -> google.protobuf.Timestamp
 	0,  // 1: bloom.protocol.UserList.users:type_name -> bloom.protocol.User
 	4,  // 2: bloom.protocol.Handshake.encrypted_sync_key:type_name -> bloom.protocol.EncryptedSyncKey
 	6,  // 3: bloom.protocol.MediaAttachmentList.attachments:type_name -> bloom.protocol.MediaAttachment
 	6,  // 4: bloom.protocol.LinkPreview.image:type_name -> bloom.protocol.MediaAttachment
 	6,  // 5: bloom.protocol.DecryptedMessage.attachments:type_name -> bloom.protocol.MediaAttachment
 	8,  // 6: bloom.protocol.DecryptedMessage.preview:type_name -> bloom.protocol.LinkPreview
-	41, // 7: bloom.protocol.DecryptedMessage.created_at:type_name -> google.protobuf.Timestamp
+	42, // 7: bloom.protocol.DecryptedMessage.created_at:type_name -> google.protobuf.Timestamp
 	9,  // 8: bloom.protocol.DecryptedMessage.thread:type_name -> bloom.protocol.ThreadInfo
 	10, // 9: bloom.protocol.DecryptedMessageWithReply.message:type_name -> bloom.protocol.DecryptedMessage
 	10, // 10: bloom.protocol.DecryptedMessageWithReply.reply_to:type_name -> bloom.protocol.DecryptedMessage
-	41, // 11: bloom.protocol.DecryptedMessageWithReply.seen_at:type_name -> google.protobuf.Timestamp
+	42, // 11: bloom.protocol.DecryptedMessageWithReply.seen_at:type_name -> google.protobuf.Timestamp
 	11, // 12: bloom.protocol.MessageList.messages:type_name -> bloom.protocol.DecryptedMessageWithReply
-	41, // 13: bloom.protocol.MessageDeletedEvent.deleted_at:type_name -> google.protobuf.Timestamp
-	41, // 14: bloom.protocol.MarkMessagesSeenResponse.seen_at:type_name -> google.protobuf.Timestamp
+	42, // 13: bloom.protocol.MessageDeletedEvent.deleted_at:type_name -> google.protobuf.Timestamp
+	42, // 14: bloom.protocol.MarkMessagesSeenResponse.seen_at:type_name -> google.protobuf.Timestamp
 	0,  // 15: bloom.protocol.Chat.members:type_name -> bloom.protocol.User
 	5,  // 16: bloom.protocol.Chat.handshake:type_name -> bloom.protocol.Handshake
-	41, // 17: bloom.protocol.Chat.created_at:type_name -> google.protobuf.Timestamp
-	41, // 18: bloom.protocol.Chat.last_seen_at:type_name -> google.protobuf.Timestamp
-	41, // 19: bloom.protocol.Chat.pinned_at:type_name -> google.protobuf.Timestamp
+	42, // 17: bloom.protocol.Chat.created_at:type_name -> google.protobuf.Timestamp
+	42, // 18: bloom.protocol.Chat.last_seen_at:type_name -> google.protobuf.Timestamp
+	42, // 19: bloom.protocol.Chat.pinned_at:type_name -> google.protobuf.Timestamp
 	0,  // 20: bloom.protocol.Chat.me:type_name -> bloom.protocol.User
 	0,  // 21: bloom.protocol.Chat.recipient:type_name -> bloom.protocol.User
 	11, // 22: bloom.protocol.Chat.last_message:type_name -> bloom.protocol.DecryptedMessageWithReply
 	11, // 23: bloom.protocol.Chat.last_read_message:type_name -> bloom.protocol.DecryptedMessageWithReply
 	16, // 24: bloom.protocol.ChatList.chats:type_name -> bloom.protocol.Chat
-	41, // 25: bloom.protocol.ChatDeletedEvent.deleted_at:type_name -> google.protobuf.Timestamp
-	41, // 26: bloom.protocol.Draft.updated_at:type_name -> google.protobuf.Timestamp
+	42, // 25: bloom.protocol.ChatDeletedEvent.deleted_at:type_name -> google.protobuf.Timestamp
+	42, // 26: bloom.protocol.Draft.updated_at:type_name -> google.protobuf.Timestamp
 	6,  // 27: bloom.protocol.UnsentMessage.attachments:type_name -> bloom.protocol.MediaAttachment
 	8,  // 28: bloom.protocol.UnsentMessage.preview:type_name -> bloom.protocol.LinkPreview
-	41, // 29: bloom.protocol.UnsentMessage.created_at:type_name -> google.protobuf.Timestamp
+	42, // 29: bloom.protocol.UnsentMessage.created_at:type_name -> google.protobuf.Timestamp
 	23, // 30: bloom.protocol.UnsentMessageList.messages:type_name -> bloom.protocol.UnsentMessage
 	11, // 31: bloom.protocol.UnsentResendResult.sent:type_name -> bloom.protocol.DecryptedMessageWithReply
 	26, // 32: bloom.protocol.UnsentResendResult.failed:type_name -> bloom.protocol.UnsentResendFailure
 	8,  // 33: bloom.protocol.LinkPreviewState.preview:type_name -> bloom.protocol.LinkPreview
-	35, // 34: bloom.protocol.MediaQuota.total:type_name -> bloom.protocol.MediaQuotaPeriod
+	36, // 34: bloom.protocol.MediaQuota.total:type_name -> bloom.protocol.MediaQuotaPeriod
 	6,  // 35: bloom.protocol.MediaFile.attachment:type_name -> bloom.protocol.MediaAttachment
-	41, // 36: bloom.protocol.MediaFile.created_at:type_name -> google.protobuf.Timestamp
-	41, // 37: bloom.protocol.MediaFile.confirmed_at:type_name -> google.protobuf.Timestamp
-	37, // 38: bloom.protocol.MediaFileList.items:type_name -> bloom.protocol.MediaFile
+	42, // 36: bloom.protocol.MediaFile.created_at:type_name -> google.protobuf.Timestamp
+	42, // 37: bloom.protocol.MediaFile.confirmed_at:type_name -> google.protobuf.Timestamp
+	38, // 38: bloom.protocol.MediaFileList.items:type_name -> bloom.protocol.MediaFile
 	39, // [39:39] is the sub-list for method output_type
 	39, // [39:39] is the sub-list for method input_type
 	39, // [39:39] is the sub-list for extension type_name
@@ -3341,7 +3415,7 @@ func file_protocol_bloom_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_protocol_bloom_proto_rawDesc), len(file_protocol_bloom_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   41,
+			NumMessages:   42,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

@@ -74,6 +74,7 @@ type PresenceService interface {
 	RestoreActiveChat()
 	HandlePresenceUpdateEvent(event *PresenceUpdateEvent)
 	HandleTypingUpdateEvent(event *TypingUpdateEvent)
+	HandleRecordingUpdateEvent(event *RecordingUpdateEvent)
 }
 
 type WebSocketService interface {

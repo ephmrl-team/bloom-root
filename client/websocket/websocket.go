@@ -393,6 +393,16 @@ func (c *WebSocketClient) connectAndListen(ctx context.Context, url string, gene
 				}
 
 				c.runtime.Presence.HandleTypingUpdateEvent(&event)
+			case "recording.update":
+				logger.Info("websocket", "recording.update received", "endpoint", endpoint)
+
+				var event core.RecordingUpdateEvent
+				if err := json.Unmarshal(message, &event); err != nil {
+					logger.Warn("websocket", "recording.update unmarshal failed", "endpoint", endpoint, "error", err)
+					continue
+				}
+
+				c.runtime.Presence.HandleRecordingUpdateEvent(&event)
 			}
 		}
 	}
