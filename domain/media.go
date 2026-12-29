@@ -3,16 +3,17 @@ package domain
 import "time"
 
 const (
-	MaxMediaFileSize     int64 = 25 << 20
-	MaxMediaBlobSize     int64 = 25<<20 + 64<<10
-	MediaChunkSize             = 1 << 20
-	MaxMediaEnvelopeSize       = 60 * 1024
-	MediaEnvelopeType          = "bloom.media"
-	MediaEnvelopeVersion       = 1
-	MediaKindImage             = "image"
-	MediaKindVideo             = "video"
-	MediaKindFile              = "file"
-	MediaKindVoice             = "voice"
+	MaxMediaFileSize      int64 = 25 << 20
+	MaxMediaBlobSize      int64 = 25<<20 + 64<<10
+	MediaChunkSize              = 1 << 20
+	MaxMediaEnvelopeSize        = 60 * 1024
+	MaxMediaThumbnailSize       = 4 << 20
+	MediaEnvelopeType           = "bloom.media"
+	MediaEnvelopeVersion        = 1
+	MediaKindImage              = "image"
+	MediaKindVideo              = "video"
+	MediaKindFile               = "file"
+	MediaKindVoice              = "voice"
 )
 
 type MediaAttachment struct {

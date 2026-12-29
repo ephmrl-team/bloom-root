@@ -1,6 +1,17 @@
 package crypto
 
-import "encoding/binary"
+import (
+	crand "crypto/rand"
+	"encoding/binary"
+)
+
+func RandomBytes(length int) ([]byte, error) {
+	value := make([]byte, length)
+	if _, err := crand.Read(value); err != nil {
+		return nil, err
+	}
+	return value, nil
+}
 
 func ConcatBytes(fields ...[]byte) []byte {
 	totalLen := 0

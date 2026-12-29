@@ -48,15 +48,15 @@ func main() {
 
 	// fmt.Println(bloomClient.GetLocalChats())
 
-	bloomClient.RegisterMessagesListener(&MessagesHandler{
+	bloomClient.Message.RegisterMessagesListener(&MessagesHandler{
 		client: bloomClient,
 	})
 
-	bloomClient.RegisterUserListener(&UserHandler{})
+	bloomClient.User.RegisterUserListener(&UserHandler{})
 
 	token := client.NewCancelToken()
 
-	registerResponse, err := bloomClient.Register(token)
+	registerResponse, err := bloomClient.Auth.Register(token)
 	if err != nil {
 		panic(err)
 	}

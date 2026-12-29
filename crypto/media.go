@@ -15,7 +15,7 @@ const (
 	mediaHeaderLen         = 36
 	mediaChunkTagLen       = 28
 	mediaAADPrefix         = "bloom:media:v1:"
-	maxMediaChunkSize      = 4 << 20
+	MaxMediaChunkSize      = 4 << 20
 )
 
 func mediaChunkAAD(fileID []byte, chunkIndex uint32, final bool, chunkSize uint32, plainSize uint64) []byte {
@@ -48,7 +48,7 @@ func validateMediaCrypto(fileID, fileKey []byte, chunkSize int) error {
 	if len(fileKey) != 32 {
 		return errors.New("invalid media file key length")
 	}
-	if chunkSize <= 0 || chunkSize > maxMediaChunkSize {
+	if chunkSize <= 0 || chunkSize > MaxMediaChunkSize {
 		return errors.New("invalid media chunk size")
 	}
 	return nil

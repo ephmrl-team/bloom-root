@@ -19,8 +19,20 @@ import (
 	pushClient "github.com/ephmrl-team/bloom-root/api/push"
 	reportClient "github.com/ephmrl-team/bloom-root/api/report"
 	userClient "github.com/ephmrl-team/bloom-root/api/user"
+	"github.com/ephmrl-team/bloom-root/client/auth"
+	"github.com/ephmrl-team/bloom-root/client/chat"
+	"github.com/ephmrl-team/bloom-root/client/core"
+	"github.com/ephmrl-team/bloom-root/client/exchange"
+	"github.com/ephmrl-team/bloom-root/client/media"
+	"github.com/ephmrl-team/bloom-root/client/message"
+	"github.com/ephmrl-team/bloom-root/client/presence"
+	"github.com/ephmrl-team/bloom-root/client/preview"
+	"github.com/ephmrl-team/bloom-root/client/push"
+	"github.com/ephmrl-team/bloom-root/client/report"
+	"github.com/ephmrl-team/bloom-root/client/session"
+	"github.com/ephmrl-team/bloom-root/client/user"
+	"github.com/ephmrl-team/bloom-root/client/websocket"
 	"github.com/ephmrl-team/bloom-root/database"
-	"github.com/ephmrl-team/bloom-root/domain"
 	"github.com/ephmrl-team/bloom-root/logger"
 	authManager "github.com/ephmrl-team/bloom-root/managers/auth"
 	chatManager "github.com/ephmrl-team/bloom-root/managers/chat"
@@ -29,135 +41,56 @@ import (
 	messageManager "github.com/ephmrl-team/bloom-root/managers/message"
 	reportManager "github.com/ephmrl-team/bloom-root/managers/report"
 	userManager "github.com/ephmrl-team/bloom-root/managers/user"
-	"github.com/gorilla/websocket"
-	"github.com/slipe-fun/skid-v4/pkg/identity"
 )
 
-type ChatsListener interface {
-	OnChatsUpdated(chatsProto []byte)
-}
+type ChatsListener = core.ChatsListener
+type UserListener = core.UserListener
+type MessagesListener = core.MessagesListener
+type MessagesSeenListener = core.MessagesSeenListener
+type MessagesDeletedListener = core.MessagesDeletedListener
+type LinkPreviewListener = core.LinkPreviewListener
+type TypingListener = core.TypingListener
+type ReconnectListener = core.ReconnectListener
+type ConnectionListener = core.ConnectionListener
+type BackgroundErrorListener = core.BackgroundErrorListener
+type PresenceUpdateEvent = core.PresenceUpdateEvent
+type TypingUpdateEvent = core.TypingUpdateEvent
+type EditRequest = user.EditRequest
+type RegisterResult = auth.RegisterResult
+type LoginResult = auth.LoginResult
+type CancelToken = core.CancelToken
+type DialContextFunc = core.DialContextFunc
 
-type UserListener interface {
-	OnUserUpdated(userProto []byte)
-}
-
-type MessagesListener interface {
-	OnNewMessage(messageProto []byte)
-}
-
-type MessagesSeenListener interface {
-	OnMessagesSeen(messagesSeenProto []byte)
-}
-
-type MessagesDeletedListener interface {
-	OnMessagesDeleted(messagesDeletedProto []byte)
-}
-
-type LinkPreviewListener interface {
-	OnLinkPreviewUpdated(linkPreviewProto []byte)
-}
-
-type TypingListener interface {
-	OnTypingUpdated(typingProto []byte)
-}
-
-type ReconnectListener interface {
-	OnReconnect()
-}
-
-type ConnectionListener interface {
-	OnConnected()
-	OnDisconnected()
-}
-
-type threadReachedState struct {
-	top    bool
-	bottom bool
+func NewCancelToken() *CancelToken {
+	return core.NewCancelToken()
 }
 
 type BloomClient struct {
-	wsURL           string
-	apiClient       *api.Client
-	dialContext     DialContextFunc
-	authManager     *authManager.AuthManager
-	exchangeManager *exchangeManager.ExchangeManager
-	userManager     *userManager.UserManager
-	chatManager     *chatManager.ChatManager
-	mediaManager    *mediaManager.MediaManager
-	messageManager  *messageManager.MessageManager
-	reportManager   *reportManager.ReportManager
-	pushClient      *pushClient.PushClient
-	credentials     *domain.SavedCredentials
-	credentialsMu   sync.RWMutex
-	database        *database.Database
-	storagePath     string
-	encryptionKey   []byte
+	runtime *core.Runtime
 
-	exchangeSecretKeys   *identity.SecretKeys
-	exchangeUserIdentity *identity.User
-	exchangeCancel       context.CancelFunc
-	exchangeMu           sync.Mutex
-
-	chatsListener           ChatsListener
-	messagesListener        MessagesListener
-	messagesSeenListener    MessagesSeenListener
-	messagesDeletedListener MessagesDeletedListener
-	linkPreviewListener     LinkPreviewListener
-	typingListener          TypingListener
-	userListener            UserListener
-	reconnectListener       ReconnectListener
-	backgroundErrorListener BackgroundErrorListener
-	listenerMu              sync.RWMutex
-	syncCancel              context.CancelFunc
-	syncDone                chan struct{}
-	syncMu                  sync.Mutex
-	blockedSyncMu           sync.Mutex
-	blockedSyncRunning      bool
-	blockedSyncPending      bool
-
-	wsConnected        bool
-	wsMu               sync.Mutex
-	wsConn             *websocket.Conn
-	wsConnMu           sync.Mutex
-	wsWriteMu          sync.Mutex
-	wsCancel           context.CancelFunc
-	wsDone             chan struct{}
-	wsCancelMu         sync.Mutex
-	wsHasConnected     bool
-	wsGeneration       uint64
-	wsNotifyMu         sync.Mutex
-	connectionListener ConnectionListener
-
-	activeChatID int
-	activeChatMu sync.Mutex
-	presence     map[int]chatPresence
-	presenceMu   sync.RWMutex
-
-	threadReached   map[int]threadReachedState
-	threadReachedMu sync.Mutex
-
-	lastChatsHash    [32]byte
-	hasLastChatsHash bool
-
-	sessionMu sync.Mutex
+	Session   *session.SessionClient
+	Auth      *auth.AuthClient
+	User      *user.UserClient
+	Chat      *chat.ChatClient
+	Message   *message.MessageClient
+	Media     *media.MediaClient
+	Preview   *preview.PreviewClient
+	Exchange  *exchange.ExchangeClient
+	Presence  *presence.PresenceClient
+	Push      *push.PushClient
+	Report    *report.ReportClient
+	WebSocket *websocket.WebSocketClient
 
 	initMu sync.Mutex
-
-	sendMu       sync.Mutex
-	sendInflight map[string]*inflightSend
-
-	linkPreviewMu  sync.Mutex
-	linkPreviews   map[int]*linkPreviewEntry
-	linkPreviewGen uint64
 }
 
 type Option func(*clientOptions)
 
 type clientOptions struct {
-	dialContext DialContextFunc
+	dialContext core.DialContextFunc
 }
 
-func WithDialContext(dial DialContextFunc) Option {
+func WithDialContext(dial core.DialContextFunc) Option {
 	return func(options *clientOptions) {
 		if dial != nil {
 			options.dialContext = dial
@@ -174,7 +107,7 @@ func NewClientWithOptions(baseURL, wsURL, storagePath string, encryptionKey []by
 	debug.SetMemoryLimit(16 << 20)
 
 	options := clientOptions{
-		dialContext: newDialContext(),
+		dialContext: core.NewDialContext(),
 	}
 	for _, opt := range opts {
 		opt(&options)
@@ -195,23 +128,59 @@ func NewClientWithOptions(baseURL, wsURL, storagePath string, encryptionKey []by
 	localKey := make([]byte, len(encryptionKey))
 	copy(localKey, encryptionKey)
 
+	runtime := &core.Runtime{
+		WSURL:           wsURL,
+		APIClient:       c,
+		DialContext:     options.dialContext,
+		AuthManager:     authManager.NewAuthManager(ac),
+		ExchangeManager: exchangeManager.NewExchangeManager(ec),
+		UserManager:     userManager.NewUserManager(uc),
+		ChatManager:     chatManager.NewChatManager(cc),
+		MediaManager:    mediaManager.NewMediaManager(mdc),
+		MessageManager:  messageManager.NewMessageManager(mc),
+		ReportManager:   reportManager.NewReportManager(rc),
+		PushClient:      pc,
+		StoragePath:     storagePath,
+		EncryptionKey:   localKey,
+		Background:      core.NewBackground(),
+	}
+
+	sessionApp := session.NewSessionClient(runtime)
+	runtime.Session = sessionApp
+	authApp := auth.NewAuthClient(runtime)
+	userApp := user.NewUserClient(runtime)
+	runtime.User = userApp
+	chatApp := chat.NewChatClient(runtime)
+	runtime.Chat = chatApp
+	messageApp := message.NewMessageClient(runtime)
+	runtime.Message = messageApp
+	mediaApp := media.NewMediaClient(runtime)
+	runtime.Media = mediaApp
+	previewApp := preview.NewPreviewClient(runtime)
+	runtime.Preview = previewApp
+	exchangeApp := exchange.NewExchangeClient(runtime)
+	runtime.Exchange = exchangeApp
+	presenceApp := presence.NewPresenceClient(runtime)
+	runtime.Presence = presenceApp
+	pushApp := push.NewPushClient(runtime)
+	reportApp := report.NewReportClient(runtime)
+	wsApp := websocket.NewWebSocketClient(runtime)
+	runtime.WebSocket = wsApp
+
 	return &BloomClient{
-		wsURL:           wsURL,
-		apiClient:       c,
-		dialContext:     options.dialContext,
-		authManager:     authManager.NewAuthManager(ac),
-		exchangeManager: exchangeManager.NewExchangeManager(ec),
-		userManager:     userManager.NewUserManager(uc),
-		chatManager:     chatManager.NewChatManager(cc),
-		mediaManager:    mediaManager.NewMediaManager(mdc),
-		messageManager:  messageManager.NewMessageManager(mc),
-		reportManager:   reportManager.NewReportManager(rc),
-		pushClient:      pc,
-		storagePath:     storagePath,
-		encryptionKey:   localKey,
-		presence:        make(map[int]chatPresence),
-		threadReached:   make(map[int]threadReachedState),
-		sendInflight:    make(map[string]*inflightSend),
+		runtime:   runtime,
+		Session:   sessionApp,
+		Auth:      authApp,
+		User:      userApp,
+		Chat:      chatApp,
+		Message:   messageApp,
+		Media:     mediaApp,
+		Preview:   previewApp,
+		Exchange:  exchangeApp,
+		Presence:  presenceApp,
+		Push:      pushApp,
+		Report:    reportApp,
+		WebSocket: wsApp,
 	}
 }
 
@@ -219,19 +188,19 @@ func (c *BloomClient) Initialize() error {
 	c.initMu.Lock()
 	defer c.initMu.Unlock()
 
-	if c.database != nil {
+	if c.runtime.Database != nil {
 		return nil
 	}
 
-	if err := logger.Init(c.storagePath, c.encryptionKey); err != nil {
+	if err := logger.Init(c.runtime.StoragePath, c.runtime.EncryptionKey); err != nil {
 		fmt.Println("failed to initialize logger:", err)
 	}
 
 	logger.Info("client", "initializing")
 
-	dbKey := make([]byte, len(c.encryptionKey))
-	copy(dbKey, c.encryptionKey)
-	db, err := database.NewDatabase(dbKey, c.storagePath)
+	dbKey := make([]byte, len(c.runtime.EncryptionKey))
+	copy(dbKey, c.runtime.EncryptionKey)
+	db, err := database.NewDatabase(dbKey, c.runtime.StoragePath)
 	if err != nil {
 		logger.Error("client", "database open failed", "error", err)
 		return err
@@ -239,7 +208,7 @@ func (c *BloomClient) Initialize() error {
 
 	logger.Success("client", "database opened")
 
-	if err := db.DeleteExpiredPendingSends(time.Now().UTC().Add(-pendingSendRetention)); err != nil {
+	if err := db.DeleteExpiredPendingSends(time.Now().UTC().Add(-message.PendingSendRetention)); err != nil {
 		logger.Error("client", "expired pending sends cleanup failed", "error", err)
 		_ = db.Close()
 		return fmt.Errorf("failed to delete expired pending sends: %w", err)
@@ -247,11 +216,11 @@ func (c *BloomClient) Initialize() error {
 
 	logger.Info("client", "expired pending sends cleaned")
 
-	creds, err := c.loadCredentials()
+	creds, err := c.Session.LoadCredentials()
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
 			logger.Info("client", "no saved session")
-			c.database = db
+			c.runtime.Database = db
 			logger.Success("client", "initialized without session")
 			return nil
 		}
@@ -260,17 +229,17 @@ func (c *BloomClient) Initialize() error {
 		return fmt.Errorf("failed to load credentials: %w", err)
 	}
 
-	c.database = db
+	c.runtime.Database = db
 	c.SetToken(creds.Token)
 
-	user, err := decodeStoredUser(creds.UserJSON)
+	user, err := c.Session.DecodeStoredUser(creds.UserJSON)
 	if err != nil {
 		logger.Warn("client", "saved user decode failed", "error", err)
-	} else if err := c.database.SaveUser(user); err != nil {
+	} else if err := c.runtime.Database.SaveUser(user); err != nil {
 		logger.Warn("client", "saved user save failed", "user_id", user.ID, "error", err)
 	}
 
-	c.startWebSocket(context.Background(), c.wsURL)
+	c.WebSocket.StartWebSocket(context.Background(), c.runtime.WSURL)
 
 	logger.Success("client", "initialized", "user_id", creds.UserID)
 
@@ -283,13 +252,13 @@ func (c *BloomClient) Close() error {
 
 	logger.Info("client", "closing")
 
-	c.CancelExchange()
-	c.cancelAllLinkPreviews()
-	c.stopWebSocket()
-	c.StopChatsSync()
+	c.Exchange.CancelExchange()
+	c.Preview.CancelAllLinkPreviews()
+	c.WebSocket.StopWebSocket()
+	c.Chat.StopChatsSync()
 
-	db := c.database
-	c.database = nil
+	db := c.runtime.Database
+	c.runtime.Database = nil
 
 	if db != nil {
 		if err := db.Close(); err != nil {
@@ -306,9 +275,25 @@ func (c *BloomClient) Close() error {
 }
 
 func (c *BloomClient) LogFilePath() string {
-	return filepath.Join(c.storagePath, logger.FileName)
+	return filepath.Join(c.runtime.StoragePath, logger.FileName)
 }
 
 func (c *BloomClient) SetToken(token string) {
-	c.apiClient.SetToken(token)
+	c.runtime.APIClient.SetToken(token)
+}
+
+func (c *BloomClient) FreeMemory() {
+	c.runtime.FreeMemory()
+}
+
+func (c *BloomClient) MemoryUsage() ([]byte, error) {
+	return core.MemoryUsage()
+}
+
+func (c *BloomClient) RegisterBackgroundErrorListener(listener BackgroundErrorListener) {
+	c.runtime.Background.Register(listener)
+}
+
+func (c *BloomClient) UnregisterBackgroundErrorListener() {
+	c.runtime.Background.Unregister()
 }
