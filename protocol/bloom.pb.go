@@ -2910,6 +2910,50 @@ func (x *MemoryUsage) GetSys() uint64 {
 	return 0
 }
 
+type RotateRecoveryKeyResult struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	RawRecoveryKey string                 `protobuf:"bytes,1,opt,name=raw_recovery_key,json=rawRecoveryKey,proto3" json:"raw_recovery_key,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *RotateRecoveryKeyResult) Reset() {
+	*x = RotateRecoveryKeyResult{}
+	mi := &file_protocol_bloom_proto_msgTypes[40]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RotateRecoveryKeyResult) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RotateRecoveryKeyResult) ProtoMessage() {}
+
+func (x *RotateRecoveryKeyResult) ProtoReflect() protoreflect.Message {
+	mi := &file_protocol_bloom_proto_msgTypes[40]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RotateRecoveryKeyResult.ProtoReflect.Descriptor instead.
+func (*RotateRecoveryKeyResult) Descriptor() ([]byte, []int) {
+	return file_protocol_bloom_proto_rawDescGZIP(), []int{40}
+}
+
+func (x *RotateRecoveryKeyResult) GetRawRecoveryKey() string {
+	if x != nil {
+		return x.RawRecoveryKey
+	}
+	return ""
+}
+
 var File_protocol_bloom_proto protoreflect.FileDescriptor
 
 const file_protocol_bloom_proto_rawDesc = "" +
@@ -3175,7 +3219,9 @@ const file_protocol_bloom_proto_rawDesc = "" +
 	" \x01(\x04R\vbuckHashSys\x12\x15\n" +
 	"\x06gc_sys\x18\v \x01(\x04R\x05gcSys\x12\x1b\n" +
 	"\tother_sys\x18\f \x01(\x04R\botherSys\x12\x10\n" +
-	"\x03sys\x18\r \x01(\x04R\x03sysB5Z3github.com/ephmrl-team/bloom-root/protocol;protocolb\x06proto3"
+	"\x03sys\x18\r \x01(\x04R\x03sys\"C\n" +
+	"\x17RotateRecoveryKeyResult\x12(\n" +
+	"\x10raw_recovery_key\x18\x01 \x01(\tR\x0erawRecoveryKeyB5Z3github.com/ephmrl-team/bloom-root/protocol;protocolb\x06proto3"
 
 var (
 	file_protocol_bloom_proto_rawDescOnce sync.Once
@@ -3189,7 +3235,7 @@ func file_protocol_bloom_proto_rawDescGZIP() []byte {
 	return file_protocol_bloom_proto_rawDescData
 }
 
-var file_protocol_bloom_proto_msgTypes = make([]protoimpl.MessageInfo, 40)
+var file_protocol_bloom_proto_msgTypes = make([]protoimpl.MessageInfo, 41)
 var file_protocol_bloom_proto_goTypes = []any{
 	(*User)(nil),                      // 0: bloom.protocol.User
 	(*UserList)(nil),                  // 1: bloom.protocol.UserList
@@ -3231,47 +3277,48 @@ var file_protocol_bloom_proto_goTypes = []any{
 	(*MediaFile)(nil),                 // 37: bloom.protocol.MediaFile
 	(*MediaFileList)(nil),             // 38: bloom.protocol.MediaFileList
 	(*MemoryUsage)(nil),               // 39: bloom.protocol.MemoryUsage
-	(*timestamppb.Timestamp)(nil),     // 40: google.protobuf.Timestamp
+	(*RotateRecoveryKeyResult)(nil),   // 40: bloom.protocol.RotateRecoveryKeyResult
+	(*timestamppb.Timestamp)(nil),     // 41: google.protobuf.Timestamp
 }
 var file_protocol_bloom_proto_depIdxs = []int32{
-	40, // 0: bloom.protocol.User.date:type_name -> google.protobuf.Timestamp
+	41, // 0: bloom.protocol.User.date:type_name -> google.protobuf.Timestamp
 	0,  // 1: bloom.protocol.UserList.users:type_name -> bloom.protocol.User
 	4,  // 2: bloom.protocol.Handshake.encrypted_sync_key:type_name -> bloom.protocol.EncryptedSyncKey
 	6,  // 3: bloom.protocol.MediaAttachmentList.attachments:type_name -> bloom.protocol.MediaAttachment
 	6,  // 4: bloom.protocol.LinkPreview.image:type_name -> bloom.protocol.MediaAttachment
 	6,  // 5: bloom.protocol.DecryptedMessage.attachments:type_name -> bloom.protocol.MediaAttachment
 	8,  // 6: bloom.protocol.DecryptedMessage.preview:type_name -> bloom.protocol.LinkPreview
-	40, // 7: bloom.protocol.DecryptedMessage.created_at:type_name -> google.protobuf.Timestamp
+	41, // 7: bloom.protocol.DecryptedMessage.created_at:type_name -> google.protobuf.Timestamp
 	9,  // 8: bloom.protocol.DecryptedMessage.thread:type_name -> bloom.protocol.ThreadInfo
 	10, // 9: bloom.protocol.DecryptedMessageWithReply.message:type_name -> bloom.protocol.DecryptedMessage
 	10, // 10: bloom.protocol.DecryptedMessageWithReply.reply_to:type_name -> bloom.protocol.DecryptedMessage
-	40, // 11: bloom.protocol.DecryptedMessageWithReply.seen_at:type_name -> google.protobuf.Timestamp
+	41, // 11: bloom.protocol.DecryptedMessageWithReply.seen_at:type_name -> google.protobuf.Timestamp
 	11, // 12: bloom.protocol.MessageList.messages:type_name -> bloom.protocol.DecryptedMessageWithReply
-	40, // 13: bloom.protocol.MessageDeletedEvent.deleted_at:type_name -> google.protobuf.Timestamp
-	40, // 14: bloom.protocol.MarkMessagesSeenResponse.seen_at:type_name -> google.protobuf.Timestamp
+	41, // 13: bloom.protocol.MessageDeletedEvent.deleted_at:type_name -> google.protobuf.Timestamp
+	41, // 14: bloom.protocol.MarkMessagesSeenResponse.seen_at:type_name -> google.protobuf.Timestamp
 	0,  // 15: bloom.protocol.Chat.members:type_name -> bloom.protocol.User
 	5,  // 16: bloom.protocol.Chat.handshake:type_name -> bloom.protocol.Handshake
-	40, // 17: bloom.protocol.Chat.created_at:type_name -> google.protobuf.Timestamp
-	40, // 18: bloom.protocol.Chat.last_seen_at:type_name -> google.protobuf.Timestamp
-	40, // 19: bloom.protocol.Chat.pinned_at:type_name -> google.protobuf.Timestamp
+	41, // 17: bloom.protocol.Chat.created_at:type_name -> google.protobuf.Timestamp
+	41, // 18: bloom.protocol.Chat.last_seen_at:type_name -> google.protobuf.Timestamp
+	41, // 19: bloom.protocol.Chat.pinned_at:type_name -> google.protobuf.Timestamp
 	0,  // 20: bloom.protocol.Chat.me:type_name -> bloom.protocol.User
 	0,  // 21: bloom.protocol.Chat.recipient:type_name -> bloom.protocol.User
 	11, // 22: bloom.protocol.Chat.last_message:type_name -> bloom.protocol.DecryptedMessageWithReply
 	11, // 23: bloom.protocol.Chat.last_read_message:type_name -> bloom.protocol.DecryptedMessageWithReply
 	16, // 24: bloom.protocol.ChatList.chats:type_name -> bloom.protocol.Chat
-	40, // 25: bloom.protocol.ChatDeletedEvent.deleted_at:type_name -> google.protobuf.Timestamp
-	40, // 26: bloom.protocol.Draft.updated_at:type_name -> google.protobuf.Timestamp
+	41, // 25: bloom.protocol.ChatDeletedEvent.deleted_at:type_name -> google.protobuf.Timestamp
+	41, // 26: bloom.protocol.Draft.updated_at:type_name -> google.protobuf.Timestamp
 	6,  // 27: bloom.protocol.UnsentMessage.attachments:type_name -> bloom.protocol.MediaAttachment
 	8,  // 28: bloom.protocol.UnsentMessage.preview:type_name -> bloom.protocol.LinkPreview
-	40, // 29: bloom.protocol.UnsentMessage.created_at:type_name -> google.protobuf.Timestamp
+	41, // 29: bloom.protocol.UnsentMessage.created_at:type_name -> google.protobuf.Timestamp
 	23, // 30: bloom.protocol.UnsentMessageList.messages:type_name -> bloom.protocol.UnsentMessage
 	11, // 31: bloom.protocol.UnsentResendResult.sent:type_name -> bloom.protocol.DecryptedMessageWithReply
 	26, // 32: bloom.protocol.UnsentResendResult.failed:type_name -> bloom.protocol.UnsentResendFailure
 	8,  // 33: bloom.protocol.LinkPreviewState.preview:type_name -> bloom.protocol.LinkPreview
 	35, // 34: bloom.protocol.MediaQuota.total:type_name -> bloom.protocol.MediaQuotaPeriod
 	6,  // 35: bloom.protocol.MediaFile.attachment:type_name -> bloom.protocol.MediaAttachment
-	40, // 36: bloom.protocol.MediaFile.created_at:type_name -> google.protobuf.Timestamp
-	40, // 37: bloom.protocol.MediaFile.confirmed_at:type_name -> google.protobuf.Timestamp
+	41, // 36: bloom.protocol.MediaFile.created_at:type_name -> google.protobuf.Timestamp
+	41, // 37: bloom.protocol.MediaFile.confirmed_at:type_name -> google.protobuf.Timestamp
 	37, // 38: bloom.protocol.MediaFileList.items:type_name -> bloom.protocol.MediaFile
 	39, // [39:39] is the sub-list for method output_type
 	39, // [39:39] is the sub-list for method input_type
@@ -3294,7 +3341,7 @@ func file_protocol_bloom_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_protocol_bloom_proto_rawDesc), len(file_protocol_bloom_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   40,
+			NumMessages:   41,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

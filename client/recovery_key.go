@@ -8,14 +8,11 @@ import (
 	"github.com/ephmrl-team/bloom-root/crypto"
 	"github.com/ephmrl-team/bloom-root/logger"
 	"github.com/ephmrl-team/bloom-root/mappers"
+	"github.com/ephmrl-team/bloom-root/protocol"
 	"github.com/slipe-fun/skid-v4/pkg/identity"
 )
 
-type RotateRecoveryKeyResult struct {
-	RawRecoveryKey string `json:"raw_recovery_key"`
-}
-
-func (c *BloomClient) RotateRecoveryKey(token *CancelToken) (*RotateRecoveryKeyResult, error) {
+func (c *BloomClient) RotateRecoveryKey(token *CancelToken) ([]byte, error) {
 	logger.Info("auth", "recovery key rotation started")
 
 	creds, err := c.loadCredentials()
@@ -116,10 +113,21 @@ func (c *BloomClient) RotateRecoveryKey(token *CancelToken) (*RotateRecoveryKeyR
 
 	if loadErr != nil {
 		logger.Error("auth", "recovery key rotated but local credentials update failed", "user_id", creds.UserID, "error", loadErr)
-		return &RotateRecoveryKeyResult{RawRecoveryKey: newRawRecoveryKeyHex}, fmt.Errorf("recovery key rotated, save the new recovery key: %w", loadErr)
+		resultProto, marshalErr := protocol.Marshal(&protocol.RotateRecoveryKeyResult{RawRecoveryKey: newRawRecoveryKeyHex})
+		if marshalErr != nil {
+			logger.Error("auth", "recovery key rotation result marshal failed", "user_id", creds.UserID, "error", marshalErr)
+			return nil, loadErr
+		}
+		return resultProto, fmt.Errorf("recovery key rotated, save the new recovery key: %w", loadErr)
+	}
+
+	resultProto, err := protocol.Marshal(&protocol.RotateRecoveryKeyResult{RawRecoveryKey: newRawRecoveryKeyHex})
+	if err != nil {
+		logger.Error("auth", "recovery key rotation result marshal failed", "user_id", creds.UserID, "error", err)
+		return nil, err
 	}
 
 	logger.Success("auth", "recovery key rotated", "user_id", creds.UserID)
 
-	return &RotateRecoveryKeyResult{RawRecoveryKey: newRawRecoveryKeyHex}, nil
+	return resultProto, nil
 }

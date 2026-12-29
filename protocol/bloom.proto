@@ -306,3 +306,7 @@ message MemoryUsage {
   uint64 other_sys = 12;
   uint64 sys = 13;
 }
+
+message RotateRecoveryKeyResult {
+  string raw_recovery_key = 1;
+}
