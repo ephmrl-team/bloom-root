@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 
 	"github.com/ephmrl-team/bloom-root/domain"
+	"github.com/ephmrl-team/bloom-root/imageutil"
 	"github.com/ephmrl-team/bloom-root/linkpreview"
 	"github.com/ephmrl-team/bloom-root/mediautil"
 )
@@ -14,13 +15,18 @@ func (c *PreviewClient) uploadPreviewImage(ctx context.Context, creds *domain.Sa
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	body, mimeType, err := linkpreview.DownloadImage(ctx, imageURL)
+	body, _, err := linkpreview.DownloadImage(ctx, imageURL)
 	if err != nil {
 		return nil, err
 	}
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
+	compressed, mimeType, err := imageutil.Compress(body, imageutil.DefaultMaxSide, imageutil.DefaultQuality)
+	if err != nil {
+		return nil, err
+	}
+	body = compressed
 	root := c.runtime.StoragePath
 	if root == "" {
 		root = os.TempDir()
@@ -49,7 +55,7 @@ func (c *PreviewClient) uploadPreviewImage(ctx context.Context, creds *domain.Sa
 
 	attachment, err := c.runtime.Media.UploadMediaWithCredentials(ctx, creds, &domain.MediaUploadInput{
 		Path:     imagePath,
-		Name:     "preview",
+		Name:     "preview.jpg",
 		MimeType: mimeType,
 		Kind:     domain.MediaKindImage,
 	})
