@@ -33,6 +33,7 @@ type ChatService interface {
 	NotifyChatsUpdatedLocal()
 	ApplyChatMuteState(state *domain.ChatMuteState)
 	ApplyChatPinState(state *domain.ChatPinState)
+	ApplyChatWallpaperState(state *domain.ChatWallpaperState)
 	StartChatsSync()
 	StopChatsSync()
 	ResetChatsCache()
@@ -51,6 +52,7 @@ type MessageService interface {
 
 type MediaService interface {
 	UploadMediaWithCredentials(ctx context.Context, creds *domain.SavedCredentials, input *domain.MediaUploadInput) (*domain.MediaAttachment, error)
+	UploadMediaWithResult(ctx context.Context, creds *domain.SavedCredentials, input *domain.MediaUploadInput) (*domain.MediaUploadResult, error)
 	StoreMediaKeysFromContent(content []byte)
 	StoreMediaKeysFromMessage(message *domain.Message)
 	StoreMediaKeysFromMessages(messages []domain.Message)

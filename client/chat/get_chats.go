@@ -105,6 +105,7 @@ func (c *ChatClient) getChatsContext(ctx context.Context) (*[]ChatResponse, erro
 
 	chatsMap := make(map[int]*domain.Chat, len(chatsSlice))
 	resultMap := make(map[int]int)
+	chatKeys := make(map[int][]byte)
 
 	for i := range chatsSlice {
 		chat := &chatsSlice[i]
@@ -118,6 +119,8 @@ func (c *ChatClient) getChatsContext(ctx context.Context) (*[]ChatResponse, erro
 			if rawChat.Handshake == nil {
 				rawChat.Handshake = lc.Handshake
 			}
+			chat.RawChat = rawChat
+			chatKeys[chat.ID] = lc.ChatKey
 
 			updatedChats = append(updatedChats, domain.ChatWithKeys{
 				RawChat: rawChat,
@@ -288,6 +291,7 @@ func (c *ChatClient) getChatsContext(ctx context.Context) (*[]ChatResponse, erro
 			brokenChats[id] = struct{}{}
 			continue
 		}
+		chatKeys[id] = chatKey
 
 		if idx, found := resultMap[id]; found {
 			result[idx].ChatFingerprint = chatFingerprint(chatKey)
@@ -457,6 +461,8 @@ func (c *ChatClient) getChatsContext(ctx context.Context) (*[]ChatResponse, erro
 
 		return left.ID > right.ID
 	})
+
+	c.decryptWallpapers(result, chatKeys, creds.MasterKey, creds.UserID)
 
 	logger.Success("chat", "chats loaded", "count", len(result))
 

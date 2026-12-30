@@ -45,9 +45,12 @@ func (d *Database) SaveChat(chat domain.Chat, chatKey, syncKey []byte) error {
 		}
 	}
 
+	sharedWallpaper := wallpaperPayload(chat.SharedWallpaper)
+	localWallpaper := wallpaperPayload(chat.LocalWallpaper)
+
 	_, err = d.db.Exec(`
-		INSERT INTO chats (id, members, handshake, chat_key, sync_key, is_muted, is_pinned, pinned_at, created_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+		INSERT INTO chats (id, members, handshake, chat_key, sync_key, is_muted, is_pinned, pinned_at, shared_wallpaper, local_wallpaper, created_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 		ON CONFLICT(id) DO UPDATE SET
 			members = excluded.members,
 			handshake = excluded.handshake,
@@ -58,8 +61,10 @@ func (d *Database) SaveChat(chat domain.Chat, chatKey, syncKey []byte) error {
 			pinned_at = CASE
 				WHEN excluded.is_pinned = 1 THEN COALESCE(chats.pinned_at, excluded.pinned_at)
 				ELSE NULL
-			END;
-	`, chat.ID, string(membersJSON), string(handshakeJSON), encodedChatKey, encodedSyncKey, isMuted, isPinned, pinnedAt, chat.CreatedAt)
+			END,
+			shared_wallpaper = excluded.shared_wallpaper,
+			local_wallpaper = excluded.local_wallpaper;
+	`, chat.ID, string(membersJSON), string(handshakeJSON), encodedChatKey, encodedSyncKey, isMuted, isPinned, pinnedAt, sharedWallpaper, localWallpaper, chat.CreatedAt)
 	if err != nil {
 		logger.Error("database", "chat save failed", "chat_id", chat.ID, "error", err)
 		return err
@@ -88,9 +93,11 @@ func (d *Database) SaveChats(chats []domain.ChatWithKeys) error {
 			is_muted,
 			is_pinned,
 			pinned_at,
+			shared_wallpaper,
+			local_wallpaper,
 			created_at
 		)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 		ON CONFLICT(id) DO UPDATE SET
 			members = excluded.members,
 			handshake = excluded.handshake,
@@ -101,7 +108,9 @@ func (d *Database) SaveChats(chats []domain.ChatWithKeys) error {
 			pinned_at = CASE
 				WHEN excluded.is_pinned = 1 THEN COALESCE(chats.pinned_at, excluded.pinned_at)
 				ELSE NULL
-			END;
+			END,
+			shared_wallpaper = excluded.shared_wallpaper,
+			local_wallpaper = excluded.local_wallpaper;
 	`)
 	if err != nil {
 		logger.Error("database", "chats prepare failed", "count", len(chats), "error", err)
@@ -141,6 +150,9 @@ func (d *Database) SaveChats(chats []domain.ChatWithKeys) error {
 			}
 		}
 
+		sharedWallpaper := wallpaperPayload(chat.SharedWallpaper)
+		localWallpaper := wallpaperPayload(chat.LocalWallpaper)
+
 		_, err = stmt.Exec(
 			chat.ID,
 			string(membersJSON),
@@ -150,6 +162,8 @@ func (d *Database) SaveChats(chats []domain.ChatWithKeys) error {
 			isMuted,
 			isPinned,
 			pinnedAt,
+			sharedWallpaper,
+			localWallpaper,
 			chat.CreatedAt,
 		)
 		if err != nil {
@@ -171,7 +185,8 @@ func (d *Database) SaveChats(chats []domain.ChatWithKeys) error {
 func (d *Database) GetChat(chatID int, userID string) (*domain.ChatWithKeys, error) {
 	row := d.db.QueryRow(`
 		SELECT id, members, handshake, chat_key, sync_key, last_read_message_id, last_read_at,
-		       peer_last_read_message_id, peer_last_read_at, unread_count, is_muted, is_pinned, pinned_at, created_at
+		       peer_last_read_message_id, peer_last_read_at, unread_count, is_muted, is_pinned, pinned_at,
+		       shared_wallpaper, local_wallpaper, created_at
 		FROM chats
 		WHERE id = ?
 	`, chatID)
@@ -186,6 +201,7 @@ func (d *Database) GetChat(chatID int, userID string) (*domain.ChatWithKeys, err
 		peerLastReadAt sql.NullTime
 		pinnedAt       sql.NullTime
 	)
+	var sharedWallpaper, localWallpaper string
 
 	chatWithKeys := &domain.ChatWithKeys{}
 
@@ -203,6 +219,8 @@ func (d *Database) GetChat(chatID int, userID string) (*domain.ChatWithKeys, err
 		&chat.IsMuted,
 		&chat.IsPinned,
 		&pinnedAt,
+		&sharedWallpaper,
+		&localWallpaper,
 		&chat.CreatedAt,
 	)
 	if err != nil {
@@ -227,6 +245,8 @@ func (d *Database) GetChat(chatID int, userID string) (*domain.ChatWithKeys, err
 		at := pinnedAt.Time.UTC()
 		chat.PinnedAt = &at
 	}
+	chat.SharedWallpaper = wallpaperFromPayload(sharedWallpaper)
+	chat.LocalWallpaper = wallpaperFromPayload(localWallpaper)
 
 	if err := json.Unmarshal([]byte(membersJSON), &chat.Members); err != nil {
 		logger.Error("database", "chat members unmarshal failed", "chat_id", chatID, "error", err)
@@ -274,7 +294,8 @@ func (d *Database) GetChat(chatID int, userID string) (*domain.ChatWithKeys, err
 func (d *Database) GetChats(userID string) ([]domain.ChatWithKeys, error) {
 	rows, err := d.db.Query(`
 		SELECT id, members, handshake, chat_key, sync_key, last_read_message_id, last_read_at,
-		       peer_last_read_message_id, peer_last_read_at, unread_count, is_muted, is_pinned, pinned_at, created_at
+		       peer_last_read_message_id, peer_last_read_at, unread_count, is_muted, is_pinned, pinned_at,
+		       shared_wallpaper, local_wallpaper, created_at
 		FROM chats
 		WHERE NOT EXISTS (
 			SELECT 1
@@ -311,6 +332,7 @@ func (d *Database) GetChats(userID string) ([]domain.ChatWithKeys, error) {
 			peerLastReadID int
 			unreadCount    int
 		)
+		var sharedWallpaper, localWallpaper string
 
 		if err := rows.Scan(
 			&chat.ID,
@@ -326,6 +348,8 @@ func (d *Database) GetChats(userID string) ([]domain.ChatWithKeys, error) {
 			&chat.IsMuted,
 			&chat.IsPinned,
 			&pinnedAt,
+			&sharedWallpaper,
+			&localWallpaper,
 			&chat.CreatedAt,
 		); err != nil {
 			logger.Error("database", "chat scan failed", "error", err)
@@ -358,6 +382,8 @@ func (d *Database) GetChats(userID string) ([]domain.ChatWithKeys, error) {
 			at := pinnedAt.Time.UTC()
 			chat.PinnedAt = &at
 		}
+		chat.SharedWallpaper = wallpaperFromPayload(sharedWallpaper)
+		chat.LocalWallpaper = wallpaperFromPayload(localWallpaper)
 
 		chatWithKeys := domain.ChatWithKeys{
 			RawChat:               chat,

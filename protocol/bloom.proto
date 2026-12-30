@@ -145,6 +145,21 @@ message Chat {
   int64 last_read_message_id = 16;
   int64 unread_count = 17;
   string chat_fingerprint = 18;
+  ChatWallpaper shared_wallpaper = 19;
+  ChatWallpaper local_wallpaper = 20;
+}
+
+message ChatWallpaper {
+  string payload = 1;
+  MediaAttachment attachment = 2;
+}
+
+message ChatWallpaperState {
+  int64 chat_id = 1;
+  string scope = 2;
+  string payload = 3;
+  google.protobuf.Timestamp updated_at = 4;
+  bool cleared = 5;
 }
 
 message ChatList {

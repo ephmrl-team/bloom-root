@@ -17,9 +17,11 @@ import (
 )
 
 const (
-	DefaultMaxSide = 512
-	DefaultQuality = 60
-	maxPixels      = 16_000_000
+	DefaultMaxSide   = 512
+	DefaultQuality   = 60
+	WallpaperMaxSide = 1920
+	WallpaperQuality = 85
+	maxPixels        = 16_000_000
 )
 
 func CompressImage(data []byte, maxSide, quality int) ([]byte, string, error) {

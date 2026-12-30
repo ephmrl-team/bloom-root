@@ -51,6 +51,14 @@ func (c *MediaClient) UploadMedia(token *core.CancelToken, input *domain.MediaUp
 }
 
 func (c *MediaClient) UploadMediaWithCredentials(ctx context.Context, creds *domain.SavedCredentials, input *domain.MediaUploadInput) (*domain.MediaAttachment, error) {
+	result, err := c.UploadMediaWithResult(ctx, creds, input)
+	if err != nil {
+		return nil, err
+	}
+	return result.Attachment, nil
+}
+
+func (c *MediaClient) UploadMediaWithResult(ctx context.Context, creds *domain.SavedCredentials, input *domain.MediaUploadInput) (*domain.MediaUploadResult, error) {
 	if input == nil {
 		logger.Error("media", "upload failed", "user_id", creds.UserID, "reason", "input is nil")
 		return nil, domain.ErrInvalidMedia
@@ -300,5 +308,9 @@ func (c *MediaClient) UploadMediaWithCredentials(ctx context.Context, creds *dom
 
 	logger.Success("media", "upload completed", "user_id", creds.UserID, "file_id", attachment.ID, "size", plainSize, "encrypted_size", confirmedSize)
 
-	return &attachment, nil
+	return &domain.MediaUploadResult{
+		Attachment: &attachment,
+		UploadID:   confirmed.UploadID,
+		ContentKey: contentKeyHex,
+	}, nil
 }

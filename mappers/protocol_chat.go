@@ -21,6 +21,33 @@ func MapHandshakeToProto(handshake *domain.Handshake) *protocol.Handshake {
 	}
 }
 
+func MapChatWallpaperToProto(wallpaper *domain.ChatWallpaper) *protocol.ChatWallpaper {
+	if wallpaper == nil {
+		return nil
+	}
+	var attachment *protocol.MediaAttachment
+	if wallpaper.Attachment != nil {
+		attachment = MapMediaAttachmentToProto(&wallpaper.Attachment.MediaAttachment)
+	}
+	return &protocol.ChatWallpaper{
+		Payload:    wallpaper.Payload,
+		Attachment: attachment,
+	}
+}
+
+func MapChatWallpaperStateToProto(state *domain.ChatWallpaperState) *protocol.ChatWallpaperState {
+	if state == nil {
+		return nil
+	}
+	return &protocol.ChatWallpaperState{
+		ChatId:    int64(state.ChatID),
+		Scope:     state.Scope,
+		Payload:   state.Payload,
+		UpdatedAt: MapTimePtrToProto(state.UpdatedAt),
+		Cleared:   state.Cleared,
+	}
+}
+
 func MapChatMuteStateToProto(state *domain.ChatMuteState) *protocol.ChatMuteState {
 	if state == nil {
 		return nil

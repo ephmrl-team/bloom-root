@@ -299,6 +299,12 @@ func (c *MobileClient) PinChat(token *CancelToken, chatID int) ([]byte, error) {
 func (c *MobileClient) UnpinChat(token *CancelToken, chatID int) ([]byte, error) {
 	return c.inner.Chat.UnpinChat(tokenOf(token), chatID)
 }
+func (c *MobileClient) SetChatWallpaper(token *CancelToken, chatID int, scope, imagePath string) ([]byte, error) {
+	return c.inner.Chat.SetChatWallpaper(tokenOf(token), chatID, scope, imagePath)
+}
+func (c *MobileClient) DeleteChatWallpaper(token *CancelToken, chatID int, scope string) ([]byte, error) {
+	return c.inner.Chat.DeleteChatWallpaper(tokenOf(token), chatID, scope)
+}
 func (c *MobileClient) StartChatsSync() { c.inner.Chat.StartChatsSync() }
 func (c *MobileClient) StopChatsSync()  { c.inner.Chat.StopChatsSync() }
 func (c *MobileClient) RegisterChatsListener(l ChatsListener) {

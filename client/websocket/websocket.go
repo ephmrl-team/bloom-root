@@ -353,6 +353,16 @@ func (c *WebSocketClient) connectAndListen(ctx context.Context, url string, gene
 				}
 
 				c.handleChatPinEvent(&event)
+			case "chat.wallpaper":
+				logger.Info("websocket", "chat.wallpaper received", "endpoint", endpoint)
+
+				var event ChatWallpaperEvent
+				if err := json.Unmarshal(message, &event); err != nil {
+					logger.Warn("websocket", "chat.wallpaper unmarshal failed", "endpoint", endpoint, "error", err)
+					continue
+				}
+
+				c.handleChatWallpaperEvent(&event)
 			case "user.block":
 				logger.Info("websocket", "user.block received", "endpoint", endpoint)
 

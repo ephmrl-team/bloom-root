@@ -62,6 +62,8 @@ type ChatPinEvent struct {
 	IsPinned bool   `json:"is_pinned"`
 }
 
+type ChatWallpaperEvent = domain.ChatWallpaperEvent
+
 type UserBlockEvent struct {
 	Type      string `json:"type"`
 	UserID    string `json:"user_id"`

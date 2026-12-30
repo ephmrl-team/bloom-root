@@ -3,6 +3,7 @@ package chat
 import (
 	"sort"
 
+	bloomcrypto "github.com/ephmrl-team/bloom-root/crypto"
 	"github.com/ephmrl-team/bloom-root/domain"
 	"github.com/ephmrl-team/bloom-root/logger"
 	"github.com/ephmrl-team/bloom-root/mappers"
@@ -33,10 +34,11 @@ func (c *ChatClient) GetLocalChats() ([]byte, error) {
 }
 
 func (c *ChatClient) getLocalChats() ([]ChatResponse, error) {
-	creds, err := c.runtime.Session.GetCredentials()
+	creds, err := c.runtime.Session.LoadMediaCredentials()
 	if err != nil {
 		return nil, err
 	}
+	defer bloomcrypto.Zero(creds.MasterKey)
 
 	chats, err := c.runtime.Database.GetChats(creds.UserID)
 	if err != nil {
@@ -80,8 +82,10 @@ func (c *ChatClient) getLocalChats() ([]ChatResponse, error) {
 	})
 
 	result := make([]ChatResponse, 0, len(chats))
+	chatKeys := make(map[int][]byte, len(chats))
 	for i := range chats {
 		chat := &chats[i]
+		chatKeys[chat.ID] = chat.ChatKey
 
 		recipient, err := c.getChatRecipientWithBlockedUsers(&domain.Chat{
 			RawChat: chat.RawChat,
@@ -129,6 +133,7 @@ func (c *ChatClient) getLocalChats() ([]ChatResponse, error) {
 
 		result = append(result, newChatObject)
 	}
+	c.decryptWallpapers(result, chatKeys, creds.MasterKey, creds.UserID)
 
 	return result, nil
 }

@@ -29,6 +29,34 @@ type GroupMember struct {
 	EncryptedGroupKey `json:"encrypted_group_key"`
 }
 
+const (
+	WallpaperScopeShared    = "shared"
+	WallpaperScopeLocal     = "local"
+	MaxWallpaperPayloadSize = 16 * 1024
+)
+
+type ChatWallpaper struct {
+	Payload    string                   `json:"payload"`
+	Attachment *MediaEnvelopeAttachment `json:"attachment,omitempty"`
+}
+
+type ChatWallpaperState struct {
+	Type      string     `json:"type,omitempty"`
+	ChatID    int        `json:"chat_id"`
+	Scope     string     `json:"scope"`
+	Payload   string     `json:"payload,omitempty"`
+	UpdatedAt *time.Time `json:"updated_at,omitempty"`
+	Cleared   bool       `json:"cleared,omitempty"`
+}
+
+type ChatWallpaperEvent = ChatWallpaperState
+
+type SetChatWallpaperRequest struct {
+	Scope    string `json:"scope"`
+	Payload  string `json:"payload"`
+	UploadID int64  `json:"upload_id"`
+}
+
 type RawChat struct {
 	ID         int        `json:"id"`
 	Members    *[]User    `json:"members,omitempty"`
@@ -41,6 +69,9 @@ type RawChat struct {
 	IsMuted    bool       `json:"is_muted"`
 	IsPinned   bool       `json:"is_pinned"`
 	PinnedAt   *time.Time `json:"pinned_at,omitempty"`
+
+	SharedWallpaper *ChatWallpaper `json:"shared_wallpaper,omitempty"`
+	LocalWallpaper  *ChatWallpaper `json:"local_wallpaper,omitempty"`
 }
 
 type Chat struct {

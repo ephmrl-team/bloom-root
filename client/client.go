@@ -35,6 +35,7 @@ import (
 	"github.com/ephmrl-team/bloom-root/client/user"
 	"github.com/ephmrl-team/bloom-root/client/websocket"
 	"github.com/ephmrl-team/bloom-root/database"
+	"github.com/ephmrl-team/bloom-root/domain"
 	"github.com/ephmrl-team/bloom-root/logger"
 	authManager "github.com/ephmrl-team/bloom-root/managers/auth"
 	chatManager "github.com/ephmrl-team/bloom-root/managers/chat"
@@ -62,6 +63,9 @@ type BackgroundErrorListener = core.BackgroundErrorListener
 type PresenceUpdateEvent = core.PresenceUpdateEvent
 type TypingUpdateEvent = core.TypingUpdateEvent
 type RecordingUpdateEvent = core.RecordingUpdateEvent
+type ChatWallpaperEvent = domain.ChatWallpaperEvent
+type ChatWallpaper = domain.ChatWallpaper
+type ChatWallpaperState = domain.ChatWallpaperState
 type EditRequest = user.EditRequest
 type RegisterResult = auth.RegisterResult
 type LoginResult = auth.LoginResult

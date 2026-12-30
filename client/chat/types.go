@@ -46,6 +46,8 @@ func mapChatResponseToProto(response *ChatResponse) *protocol.Chat {
 		LastReadMessageId: int64(response.LastReadMessageID),
 		UnreadCount:       int64(response.UnreadCount),
 		ChatFingerprint:   response.ChatFingerprint,
+		SharedWallpaper:   mappers.MapChatWallpaperToProto(response.SharedWallpaper),
+		LocalWallpaper:    mappers.MapChatWallpaperToProto(response.LocalWallpaper),
 	}
 	if response.Members != nil {
 		chat.Members = mappers.MapUserSliceToProto(*response.Members)

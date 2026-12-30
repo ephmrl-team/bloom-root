@@ -88,6 +88,8 @@ func NewDatabase(encryptionKey []byte, storagePath string) (*Database, error) {
 	    pinned_at DATETIME,
 	    peer_last_read_message_id INTEGER NOT NULL DEFAULT 0,
 	    peer_last_read_at DATETIME,
+	    shared_wallpaper TEXT NOT NULL DEFAULT '',
+	    local_wallpaper TEXT NOT NULL DEFAULT '',
 		created_at DATETIME NOT NULL
 	);
 
@@ -492,6 +494,34 @@ func NewDatabase(encryptionKey []byte, storagePath string) (*Database, error) {
 		}
 
 		logger.Info("database", "database schema migrated")
+	}
+
+	for _, column := range []string{"shared_wallpaper", "local_wallpaper"} {
+		rows, err = db.Query(`
+			SELECT 1
+			FROM pragma_table_info('chats')
+			WHERE name = ?
+		`, column)
+		if err != nil {
+			db.Close()
+			logger.Error("database", "database schema inspection failed", "error", err)
+			return nil, fmt.Errorf("failed to inspect chats schema: %w", err)
+		}
+		hasColumn := rows.Next()
+		rows.Close()
+
+		if !hasColumn {
+			if _, err := db.Exec(`
+				ALTER TABLE chats
+				ADD COLUMN ` + column + ` TEXT NOT NULL DEFAULT ''
+			`); err != nil {
+				db.Close()
+				logger.Error("database", "database schema migration failed", "error", err)
+				return nil, fmt.Errorf("failed to add %s: %w", column, err)
+			}
+
+			logger.Info("database", "database schema migrated")
+		}
 	}
 
 	logger.Success("database", "database opened")

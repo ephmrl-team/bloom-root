@@ -109,6 +109,13 @@ type ConfirmMediaResponse struct {
 	FileURL      string `json:"file_url"`
 	Size         int64  `json:"size"`
 	ChargedBytes int64  `json:"charged_bytes"`
+	UploadID     int64  `json:"upload_id"`
+}
+
+type MediaUploadResult struct {
+	Attachment *MediaAttachment
+	UploadID   int64
+	ContentKey string
 }
 
 type MediaQuotaPeriod struct {
