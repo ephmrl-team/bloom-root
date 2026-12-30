@@ -305,6 +305,15 @@ func (c *MobileClient) SetChatWallpaper(token *CancelToken, chatID int, scope, i
 func (c *MobileClient) DeleteChatWallpaper(token *CancelToken, chatID int, scope string) ([]byte, error) {
 	return c.inner.Chat.DeleteChatWallpaper(tokenOf(token), chatID, scope)
 }
+func (c *MobileClient) SetGlobalWallpaper(token *CancelToken, imagePath string) ([]byte, error) {
+	return c.inner.User.SetGlobalWallpaper(tokenOf(token), imagePath)
+}
+func (c *MobileClient) DeleteGlobalWallpaper(token *CancelToken) ([]byte, error) {
+	return c.inner.User.DeleteGlobalWallpaper(tokenOf(token))
+}
+func (c *MobileClient) GetGlobalWallpaper(token *CancelToken) ([]byte, error) {
+	return c.inner.User.GetGlobalWallpaper(tokenOf(token))
+}
 func (c *MobileClient) StartChatsSync() { c.inner.Chat.StartChatsSync() }
 func (c *MobileClient) StopChatsSync()  { c.inner.Chat.StopChatsSync() }
 func (c *MobileClient) RegisterChatsListener(l ChatsListener) {

@@ -34,6 +34,7 @@ type ChatService interface {
 	ApplyChatMuteState(state *domain.ChatMuteState)
 	ApplyChatPinState(state *domain.ChatPinState)
 	ApplyChatWallpaperState(state *domain.ChatWallpaperState)
+	ApplyGlobalWallpaperState(state *domain.ChatWallpaperState)
 	StartChatsSync()
 	StopChatsSync()
 	ResetChatsCache()

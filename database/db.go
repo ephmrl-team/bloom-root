@@ -182,6 +182,11 @@ func NewDatabase(encryptionKey []byte, storagePath string) (*Database, error) {
 	CREATE INDEX IF NOT EXISTS idx_favorite_messages_created_at
 	    ON favorite_messages(created_at DESC, id DESC);
 
+	CREATE TABLE IF NOT EXISTS user_settings (
+	    key TEXT PRIMARY KEY,
+	    value TEXT NOT NULL
+	);
+
 	CREATE INDEX IF NOT EXISTS idx_messages_chat_id_id
 	    ON messages(chat_id, id);
 
@@ -555,6 +560,7 @@ func (d *Database) ClearAll() error {
 		"chat_deletions",
 		"chats",
 		"blocked_users",
+		"user_settings",
 		"users",
 	} {
 		if _, err := tx.Exec("DELETE FROM " + table); err != nil {

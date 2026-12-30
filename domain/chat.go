@@ -32,6 +32,7 @@ type GroupMember struct {
 const (
 	WallpaperScopeShared    = "shared"
 	WallpaperScopeLocal     = "local"
+	WallpaperScopeGlobal    = "global"
 	MaxWallpaperPayloadSize = 16 * 1024
 )
 

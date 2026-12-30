@@ -1,8 +1,6 @@
 package chat
 
 import (
-	"os"
-	"path/filepath"
 	"time"
 
 	"github.com/ephmrl-team/bloom-root/domain"
@@ -27,16 +25,30 @@ func decryptChatWallpaper(wallpaper *domain.ChatWallpaper, key []byte, chatID in
 
 func (c *ChatClient) decryptWallpapers(chats []ChatResponse, keys map[int][]byte, masterKey []byte, userID string) {
 	mediaKeys := make(map[string]string)
+	var globalWallpaper *domain.ChatWallpaper
+	globalPayload, err := c.runtime.Database.GetGlobalWallpaper()
+	if err != nil {
+		logger.Warn("chat", "global wallpaper load failed", "error", err)
+	} else if globalPayload != "" {
+		attachment, decryptErr := mediautil.DecryptWallpaper(masterKey, 0, domain.WallpaperScopeGlobal, userID, globalPayload)
+		if decryptErr != nil {
+			logger.Warn("chat", "global wallpaper decrypt failed", "error", decryptErr)
+		} else {
+			globalWallpaper = &domain.ChatWallpaper{Payload: globalPayload, Attachment: attachment}
+			mediaKeys[attachment.ID] = attachment.FileKey
+		}
+	}
+
 	for i := range chats {
 		key := keys[chats[i].ID]
-		if len(key) == 0 {
-			continue
-		}
-		if chats[i].SharedWallpaper != nil {
+		if len(key) > 0 && chats[i].SharedWallpaper != nil {
 			chats[i].SharedWallpaper = decryptChatWallpaper(chats[i].SharedWallpaper, key, chats[i].ID, domain.WallpaperScopeShared, userID, mediaKeys)
 		}
 		if chats[i].LocalWallpaper != nil {
 			chats[i].LocalWallpaper = decryptChatWallpaper(chats[i].LocalWallpaper, masterKey, chats[i].ID, domain.WallpaperScopeLocal, userID, mediaKeys)
+		} else if globalWallpaper != nil {
+			wallpaper := *globalWallpaper
+			chats[i].LocalWallpaper = &wallpaper
 		}
 	}
 	if len(mediaKeys) == 0 {
@@ -45,31 +57,6 @@ func (c *ChatClient) decryptWallpapers(chats []ChatResponse, keys map[int][]byte
 	if err := c.runtime.Database.SaveMediaKeys(mediaKeys); err != nil {
 		logger.Warn("chat", "wallpaper media keys save failed", "count", len(mediaKeys), "error", err)
 	}
-}
-
-func writeWallpaperTemp(root string, data []byte) (string, error) {
-	if root == "" {
-		root = os.TempDir()
-	}
-	dir := filepath.Join(root, "media-tmp")
-	if err := os.MkdirAll(dir, 0o700); err != nil {
-		return "", err
-	}
-	file, err := os.CreateTemp(dir, "wallpaper-*.tmp")
-	if err != nil {
-		return "", err
-	}
-	path := file.Name()
-	if _, err := file.Write(data); err != nil {
-		_ = file.Close()
-		_ = os.Remove(path)
-		return "", err
-	}
-	if err := file.Close(); err != nil {
-		_ = os.Remove(path)
-		return "", err
-	}
-	return path, nil
 }
 
 func (c *ChatClient) applyWallpaperState(chatID int, scope, payload string, updatedAt *time.Time, cleared bool) ([]byte, error) {

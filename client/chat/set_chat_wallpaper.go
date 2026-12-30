@@ -39,7 +39,7 @@ func (c *ChatClient) SetChatWallpaper(token *core.CancelToken, chatID int, scope
 	if err != nil {
 		return nil, err
 	}
-	tempPath, err := writeWallpaperTemp(c.runtime.StoragePath, compressed)
+	tempPath, err := mediautil.WriteWallpaperTemp(c.runtime.StoragePath, compressed)
 	if err != nil {
 		return nil, err
 	}

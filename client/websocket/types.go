@@ -63,6 +63,7 @@ type ChatPinEvent struct {
 }
 
 type ChatWallpaperEvent = domain.ChatWallpaperEvent
+type UserWallpaperEvent = domain.ChatWallpaperState
 
 type UserBlockEvent struct {
 	Type      string `json:"type"`

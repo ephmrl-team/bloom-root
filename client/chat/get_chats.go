@@ -61,6 +61,18 @@ func (c *ChatClient) getChatsContext(ctx context.Context) (*[]ChatResponse, erro
 		return nil, err
 	}
 
+	if wallpaper, err := c.runtime.UserManager.GetWallpaper(ctx); err != nil {
+		logger.Warn("chat", "global wallpaper load failed", "error", err)
+	} else {
+		payload := ""
+		if wallpaper != nil && !wallpaper.Cleared {
+			payload = wallpaper.Payload
+		}
+		if err := c.runtime.Database.SetGlobalWallpaper(payload); err != nil {
+			logger.Warn("chat", "global wallpaper save failed", "error", err)
+		}
+	}
+
 	chats, err := c.runtime.ChatManager.GetChats(ctx)
 	if err != nil {
 		var apiErr *api.ApiError
