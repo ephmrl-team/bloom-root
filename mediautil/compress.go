@@ -1,4 +1,4 @@
-package imageutil
+package mediautil
 
 import (
 	"bytes"
@@ -6,23 +6,23 @@ import (
 	"image"
 	"image/color"
 	"image/draw"
-	"image/jpeg"
 	"math"
 
 	_ "image/gif"
+	_ "image/jpeg"
 	_ "image/png"
 
+	"github.com/deepteams/webp"
 	xdraw "golang.org/x/image/draw"
-	_ "golang.org/x/image/webp"
 )
 
 const (
 	DefaultMaxSide = 512
-	DefaultQuality = 80
+	DefaultQuality = 60
 	maxPixels      = 16_000_000
 )
 
-func Compress(data []byte, maxSide, quality int) ([]byte, string, error) {
+func CompressImage(data []byte, maxSide, quality int) ([]byte, string, error) {
 	if len(data) == 0 {
 		return nil, "", fmt.Errorf("image data is empty")
 	}
@@ -30,7 +30,7 @@ func Compress(data []byte, maxSide, quality int) ([]byte, string, error) {
 		return nil, "", fmt.Errorf("invalid max side")
 	}
 	if quality < 1 || quality > 100 {
-		return nil, "", fmt.Errorf("invalid jpeg quality")
+		return nil, "", fmt.Errorf("invalid webp quality")
 	}
 
 	config, _, err := image.DecodeConfig(bytes.NewReader(data))
@@ -83,8 +83,11 @@ func Compress(data []byte, maxSide, quality int) ([]byte, string, error) {
 	}
 
 	var buffer bytes.Buffer
-	if err := jpeg.Encode(&buffer, destination, &jpeg.Options{Quality: quality}); err != nil {
+	if err := webp.Encode(&buffer, destination, &webp.EncoderOptions{
+		Quality: float32(quality),
+		Method:  4,
+	}); err != nil {
 		return nil, "", err
 	}
-	return buffer.Bytes(), "image/jpeg", nil
+	return buffer.Bytes(), "image/webp", nil
 }

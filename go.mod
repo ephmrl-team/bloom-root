@@ -4,6 +4,7 @@ go 1.26.4
 
 require (
 	github.com/cloudflare/circl v1.6.3
+	github.com/deepteams/webp v1.2.9
 	github.com/galdor/go-thumbhash v1.0.0
 	github.com/google/uuid v1.6.0
 	github.com/gorilla/websocket v1.5.3
